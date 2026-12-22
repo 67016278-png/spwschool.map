@@ -206,7 +206,7 @@ export function downloadSingleFileHtml(): void {
         ctx.fillText(sub, w / 2, h * 0.76);
       } else {
         ctx.font = 'bold ' + Math.round(h * 0.46) + 'px "Prompt", sans-serif';
-        ctx.fillText(title, w / 2, h * 0.52);
+        ctx.fillText(title, w / 2, h * 0.52, w - 36);
       }
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -274,35 +274,34 @@ export function downloadSingleFileHtml(): void {
       }
       scene.add(rg);
     };
-    addCampusRoad(3.2, -27.2, 51.0, 3.6, SOUTH_TILT * 0.6);     // หน้าอาคาร 1 / ห้องปกครอง / ตึกเชื่อม
-    addCampusRoad(-33.0, -23.6, 23.0, 3.4, SOUTH_TILT);          // หน้าโรงอาหารด้านนอก
+    addCampusRoad(3.2, -29.2, 51.0, 3.8, SOUTH_TILT * 0.6);     // ถนนทางเข้าคั่นระหว่างอาคาร 1 กับห้องปกครอง
     addCampusRoad(-21.2, -2.5, 49.0, 3.5, Math.PI / 2);          // หน้าอาคาร 3
     addCampusRoad(-2.5, 22.2, 53.0, 4.2, SOUTH_TILT);            // หน้าอาคาร 2 คั่นกับโดม
-    addCampusRoad(23.5, -1.8, 52.0, 3.5, Math.PI / 2 + eastRoadAngle); // ฝั่งตะวันออกเชื่อมประตูเข้า-ออก
+    addCampusRoad(23.0, -2.5, 51.0, 3.2, Math.PI / 2 + eastRoadAngle); // ฝั่งตะวันออกเชื่อมประตูเข้า-ออก
     const addPad = (w, d, x, z, ry = 0, c = 0xd6d2c9, y = 0.095) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
       m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m);
     };
-    addPad(6.5, 6.5, -21.2, -26.0); addPad(6.5, 6.5, -21.2, 22.4); addPad(6.5, 6.5, 22.2, 22.2);
-    addPad(6.2, 7.6, 22.5, 25.4, eastRoadAngle); addPad(9.0, 6.2, 25.6, -29.2, eastRoadAngle);
+    addPad(6.5, 6.5, -21.2, -28.0); addPad(6.5, 6.5, -21.2, 22.4); addPad(6.5, 6.5, 22.2, 22.2);
+    addPad(6.2, 7.6, 22.5, 25.4, eastRoadAngle); addPad(9.6, 6.2, 25.4, -29.2, eastRoadAngle);
     addPad(4.4, 28.5, -16.0, -11.6, 0, 0xd1cbc0, 0.06);
 
-    // Open Concrete Parking Lot (between Outdoor Canteen & Building 3 behind Ruamjai/stands)
+    // Open Concrete Parking Lot (between the 2 attached canteens & Building 3)
     {
-      const px = -32.6, pz = -20.2, pw = 21.6, pd = 10.6;
+      const px = -35.2, pz = -20.9, pw = 25.0, pd = 10.4;
       addPad(pw, pd, px, pz, SOUTH_TILT, 0xd4d0c7, 0.085);
       const lotG = new THREE.Group();
       lotG.position.set(px, 0.135, pz); lotG.rotation.y = SOUTH_TILT;
       const lineMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
       for (let i = -4; i <= 4; i++) {
         const line = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 3.2), lineMat);
-        line.position.set(i * 2.3, 0, -3.1); lotG.add(line);
+        line.position.set(i * 2.5, 0, -3.1); lotG.add(line);
       }
-      const backLine = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.02, 0.14), lineMat);
+      const backLine = new THREE.Mesh(new THREE.BoxGeometry(20.2, 0.02, 0.14), lineMat);
       backLine.position.set(0, 0, -4.7); lotG.add(backLine);
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.25 });
-      [[-5.75, -3.1, 0xf8fafc], [-1.15, -3.1, 0x94a3b8], [5.75, -3.1, 0xef4444]].forEach(([cx, cz, col]) => {
+      [[-6.25, -3.1, 0xf8fafc], [-1.25, -3.1, 0x94a3b8], [6.25, -3.1, 0xef4444]].forEach(([cx, cz, col]) => {
         const cg = new THREE.Group();
         cg.position.set(cx, 0.01, cz); cg.scale.setScalar(0.84);
         const bodyMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 });
@@ -356,11 +355,11 @@ export function downloadSingleFileHtml(): void {
       }
       scene.add(fg);
     };
-    addFenceWall(83.0, -11.8, -42.5, SOUTH_TILT);
+    addFenceWall(83.0, -11.8, -44.2, SOUTH_TILT);
     addFenceWall(75.0, -16.0, 33.8, SOUTH_TILT);
-    addFenceWall(76.6, -53.4, -6.1, Math.PI / 2);
-    addFenceWall(4.2, eastRoadX(-38.6) - 4.8, -38.6, Math.PI / 2 + eastRoadAngle);
-    addFenceWall(50.8, eastRoadX(-1.6) - 4.8, -1.6, Math.PI / 2 + eastRoadAngle);
+    addFenceWall(78.4, -53.4, -5.2, Math.PI / 2);
+    addFenceWall(9.0, eastRoadX(-39.6) - 4.8, -39.6, Math.PI / 2 + eastRoadAngle);
+    addFenceWall(48.6, eastRoadX(1.0) - 4.8, 1.0, Math.PI / 2 + eastRoadAngle);
     addFenceWall(4.2, eastRoadX(33.4) - 4.8, 33.4, Math.PI / 2 + eastRoadAngle);
 
     // Football pitch texture
@@ -374,11 +373,11 @@ export function downloadSingleFileHtml(): void {
     fctx.strokeRect(148, 32, 216, 74); fctx.strokeRect(148, 406, 216, 74);
     const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace;
 
-    const field = new THREE.Mesh(new THREE.BoxGeometry(32.8, 0.2, 26.8), new THREE.MeshStandardMaterial({ map: ftex }));
-    field.position.set(4.4, 0.12, -10.8);
+    const field = new THREE.Mesh(new THREE.BoxGeometry(32.8, 0.2, 24.8), new THREE.MeshStandardMaterial({ map: ftex }));
+    field.position.set(4.4, 0.12, -8.4);
     field.receiveShadow = true;
     scene.add(field);
-    addNightLight(4.4, 10, -10.8, 65, 48);
+    addNightLight(4.4, 10, -8.4, 65, 48);
 
     // Helper building
     const addBoxBuilding = (x, z, w, d, h, rotY, wallMat, rMat, winRows = 2, bandMat = null) => {
@@ -404,20 +403,22 @@ export function downloadSingleFileHtml(): void {
       return g;
     };
 
-    // อาคาร 1 (White & Pastel Pink balcony bands — flagpole moved inside Dome!)
-    const b1 = addBoxBuilding(4.2, -34.2, 30.0, 7.4, 7.2, SOUTH_TILT, whiteMat, roofDark, 3, pinkTrim);
-    const salaBase = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.32, 2.4), concreteMat);
-    salaBase.position.set(8.2, 0.16, 5.5); b1.add(salaBase);
-    const salaRoof = createGableRoof(3.6, 1.3, 3.1, roofTerra, true);
-    salaRoof.position.set(8.2, 2.35, 5.5); b1.add(salaRoof);
-    addNightLight(4.2, 6, -28.0, 34, 24);
+    // อาคาร 1 (North side of Concrete Entrance Road — White & Pastel Pink)
+    const b1 = addBoxBuilding(4.2, -35.8, 30.0, 7.4, 7.2, SOUTH_TILT, whiteMat, roofDark, 3, pinkTrim);
+    const salaBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 1.8), concreteMat);
+    salaBase.position.set(8.2, 0.15, 4.55); b1.add(salaBase);
+    const salaRoof = createGableRoof(3.2, 1.2, 2.4, roofTerra, true);
+    salaRoof.position.set(8.2, 2.35, 4.55); b1.add(salaRoof);
+    addNightLight(4.2, 6, -30.5, 34, 24);
 
-    // ห้องปกครอง (North of North Internal Road)
-    addBoxBuilding(21.6, -32.2, 10.6, 5.0, 3.2, SOUTH_TILT, cream, roofTerra, 1);
+    // ห้องปกครอง (South side of Entrance Road — separated from Building 1 by concrete road, matching Photo 1!)
+    const discG = addBoxBuilding(18.6, -24.0, 9.0, 4.4, 3.2, SOUTH_TILT, new THREE.MeshStandardMaterial({ color: 0xf2d1d6, roughness: 0.82 }), roofTerra, 1);
+    const discAwning = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.18, 1.35), coralMat);
+    discAwning.position.set(0, 2.45, -2.75); discAwning.rotation.x = -0.18; discG.add(discAwning);
 
-    // 2-PART CANTEEN (Flush beside attached 2-story Building 1 Connector Wing!)
+    // 2-PART CANTEEN + TWIN ATTACHED BLUE-ROOFED OUTDOOR CANTEENS!
     const canteenG = new THREE.Group();
-    canteenG.position.set(-33.2, 0, -35.87); canteenG.rotation.y = SOUTH_TILT;
+    canteenG.position.set(-33.2, 0, -37.47); canteenG.rotation.y = SOUTH_TILT;
     const cPad = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.2, 9.6), concreteMat);
     cPad.position.y = 0.1; cPad.receiveShadow = true; canteenG.add(cPad);
     const cGround = new THREE.Mesh(new THREE.BoxGeometry(23.4, 2.7, 7.2), new THREE.MeshStandardMaterial({ color: 0x7cc6d6 }));
@@ -441,42 +442,49 @@ export function downloadSingleFileHtml(): void {
     cRoof.position.y = 5.95; canteenG.add(cRoof);
     const greenCanopy = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.24, 2.4), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.55 }));
     greenCanopy.position.set(0, 2.58, 5.9); greenCanopy.rotation.x = 0.14; greenCanopy.castShadow = true; canteenG.add(greenCanopy);
-    // Attached Part 2: Outdoor Canteen (โรงอาหารด้านนอก) with bright blue roof
-    const oc = new THREE.Group();
-    oc.position.set(-2.4, 0, 8.0);
-    const ocFloor = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.2, 5.4), concreteMat);
-    ocFloor.position.y = 0.1; ocFloor.receiveShadow = true; oc.add(ocFloor);
-    const ocRoof = createGableRoof(17.0, 1.38, 6.2, roofBlue, true);
-    ocRoof.position.y = 2.65; oc.add(ocRoof);
-    for (let i = -3; i <= 3; i++) {
-      [-2.25, 2.25].forEach((cz) => {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.65, 6), steelWhite);
-        col.position.set(i * 2.45, 1.32, cz); oc.add(col);
-      });
-    }
+    // Twin attached blue-roofed outdoor canteen halls
     const oTableMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7 });
     const oBenchMat = new THREE.MeshStandardMaterial({ color: 0x0284c7 });
-    for (let r = -1; r <= 1; r += 2) {
-      for (let i = -2; i <= 2; i++) {
-        const t = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.78), oTableMat);
-        t.position.set(i * 2.7, 0.74, r * 1.2); oc.add(t);
-        const bf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.28), oBenchMat);
-        bf.position.set(i * 2.7, 0.44, r * 1.2 + 0.52); oc.add(bf);
-        const bb = bf.clone(); bb.position.z = r * 1.2 - 0.52; oc.add(bb);
+    const roofBlueAlt = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52 });
+    const addHall = (cx, cw, cd, rMat) => {
+      const oc = new THREE.Group();
+      oc.position.set(cx, 0, 8.4);
+      const ocFloor = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.2, cd), concreteMat);
+      ocFloor.position.y = 0.1; ocFloor.receiveShadow = true; oc.add(ocFloor);
+      const ocRoof = createGableRoof(cw + 0.6, 1.38, cd + 0.8, rMat, true);
+      ocRoof.position.y = 2.65; oc.add(ocRoof);
+      const steps = Math.max(2, Math.floor(cw / 2.6));
+      for (let i = 0; i <= steps; i++) {
+        const px = ((i / steps) - 0.5) * (cw - 0.8);
+        [-cd / 2 + 0.45, cd / 2 - 0.45].forEach((cz) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.65, 6), steelWhite);
+          col.position.set(px, 1.32, cz); oc.add(col);
+        });
       }
-    }
-    [-4.2, 0, 4.2].forEach((lx) => {
-      const ol = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.32), domeLightMat);
-      ol.position.set(lx, 2.55, 0); oc.add(ol);
-    });
-    canteenG.add(oc);
+      const cols = Math.max(2, Math.floor((cw - 1.2) / 2.6));
+      for (let r = -1; r <= 1; r += 2) {
+        for (let i = 0; i < cols; i++) {
+          const tx = ((i + 0.5) / cols - 0.5) * (cw - 1.4);
+          const t = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.78), oTableMat);
+          t.position.set(tx, 0.74, r * 1.25); oc.add(t);
+          const bf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.28), oBenchMat);
+          bf.position.set(tx, 0.44, r * 1.25 + 0.52); oc.add(bf);
+          const bb = bf.clone(); bb.position.z = r * 1.25 - 0.52; oc.add(bb);
+        }
+      }
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.3, 0.16, 1.3), rMat);
+      lip.position.set(0, 2.38, cd / 2 + 0.45); lip.rotation.x = 0.14; oc.add(lip);
+      canteenG.add(oc);
+    };
+    addHall(3.2, 13.6, 5.8, roofBlue);
+    addHall(-10.0, 12.6, 5.8, roofBlueAlt);
     scene.add(canteenG);
-    addNightLight(-33.0, 4.5, -26.5, 38, 28);
+    addNightLight(-33.0, 4.5, -28.0, 42, 30);
 
-    // Attached 2-story Building 1 Connector Wing (flush between Building 1 & Canteen!)
+    // Attached 2-story Building 1 Connector Wing
     {
       const bg = new THREE.Group();
-      bg.position.set(-16.0, 0, -35.11); bg.rotation.y = SOUTH_TILT;
+      bg.position.set(-16.0, 0, -36.71); bg.rotation.y = SOUTH_TILT;
       const bw = 10.6, bd = 7.4;
       const bPad = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.22, bd), concreteMat);
       bPad.position.y = 0.11; bPad.receiveShadow = true; bg.add(bPad);
@@ -502,10 +510,28 @@ export function downloadSingleFileHtml(): void {
       addNightLight(-16.0, 4.2, -31.0, 28, 18);
     }
 
-    // อาคาร 3 (left of West Internal Road)
-    addBoxBuilding(-29.4, 1.5, 9.2, 34.4, 6.8, EAST_TILT, cream, roofRed, 3);
+    // อาคาร 3 (with Jay Chanathip "The Inspiration" mural on North end wall!)
+    const b3G = addBoxBuilding(-29.4, 1.5, 9.2, 34.4, 6.8, EAST_TILT, cream, roofRed, 3);
+    const mFrame = new THREE.Mesh(new THREE.BoxGeometry(8.8, 5.2, 0.24), new THREE.MeshStandardMaterial({ color: 0xd99b66, roughness: 0.82 }));
+    mFrame.position.set(0, 4.15, -17.28); b3G.add(mFrame);
+    const mc = document.createElement('canvas'); mc.width = 512; mc.height = 340;
+    const mctx = mc.getContext('2d');
+    mctx.fillStyle = '#efe084'; mctx.fillRect(0, 0, 512, 340);
+    mctx.fillStyle = '#dc2626'; mctx.fillRect(0, 60, 512, 38); mctx.fillRect(0, 206, 512, 38);
+    mctx.fillStyle = '#1e3a8a'; mctx.fillRect(0, 130, 512, 48);
+    mctx.fillStyle = '#2563eb'; mctx.beginPath(); mctx.ellipse(256, 330, 120, 86, 0, Math.PI, Math.PI * 2); mctx.fill();
+    mctx.fillStyle = '#c27b52'; mctx.beginPath(); mctx.arc(256, 155, 58, 0, Math.PI * 2); mctx.fill();
+    mctx.fillStyle = '#1f2937'; mctx.font = 'bold 28px sans-serif'; mctx.fillText('The Inspiration', 34, 308);
+    const mTex = new THREE.CanvasTexture(mc); mTex.colorSpace = THREE.SRGBColorSpace;
+    const mImg = new Image(); mImg.crossOrigin = 'anonymous';
+    mImg.onload = () => { mctx.clearRect(0, 0, 512, 340); mctx.drawImage(mImg, 0, 0, 512, 340); mTex.needsUpdate = true; };
+    mImg.src = '/assets/aistudio/IMG_20261222_221712_5873ae8f.jpg';
+    const mPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 4.7), new THREE.MeshStandardMaterial({ map: mTex, roughness: 0.78 }));
+    mPlane.position.set(0, 4.2, -17.42); mPlane.rotation.y = Math.PI; b3G.add(mPlane);
+    const b3Yellow = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.26, 2.2), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 }));
+    b3Yellow.position.set(0, 1.72, -18.2); b3Yellow.rotation.x = -0.14; b3G.add(b3Yellow);
 
-    // อาคารรวมใจ (center of the single straight cheering-stand row facing East onto football field!)
+    // อาคารสามพรานรวมใจ (center of the single straight cheering-stand row facing East onto football field!)
     {
       const rj = new THREE.Group();
       rj.position.set(-16.0, 0, -11.6);
@@ -543,7 +569,7 @@ export function downloadSingleFileHtml(): void {
       });
       const rSign = new THREE.Mesh(
         new THREE.PlaneGeometry(3.4, 0.85),
-        new THREE.MeshStandardMaterial({ map: makeSignTex(384, 96, '#1e4d8c', '#facc15', 'อาคารรวมใจ', null, '#facc15') })
+        new THREE.MeshStandardMaterial({ map: makeSignTex(384, 96, '#1e4d8c', '#facc15', 'อาคารสามพรานรวมใจ', null, '#facc15') })
       );
       rSign.rotation.y = Math.PI / 2; rSign.position.set(rw / 2 + 0.78, 4.55, 0); rj.add(rSign);
       scene.add(rj);
@@ -576,10 +602,10 @@ export function downloadSingleFileHtml(): void {
       sg.add(miniRoof);
       scene.add(sg);
     };
-    addStand(-16.0, -23.0, 0xfacc15, 0xfef08a, 0); // สีเหลือง (ข้างอาคารรวมใจ ฝั่งอาคาร 1)
-    addStand(-16.0, -17.6, 0x22c55e, 0xbbf7d0, 0); // สีเขียว (ข้างอาคารรวมใจ ฝั่งอาคาร 1)
-    addStand(-16.0, -5.6, 0x0ea5e9, 0xbae6fd, 0);  // สีฟ้า (ข้างอาคารรวมใจ ฝั่งโดม)
-    addStand(-16.0, -0.2, 0x9333ea, 0xe9d5ff, 0);  // สีม่วง (ข้างอาคารรวมใจ ฝั่งใกล้โดม)
+    addStand(-16.0, -23.0, 0xfacc15, 0xfef08a, 0); // สีเหลือง (ข้างอาคารสามพรานรวมใจ ฝั่งอาคาร 1)
+    addStand(-16.0, -17.6, 0x22c55e, 0xbbf7d0, 0); // สีเขียว (ข้างอาคารสามพรานรวมใจ ฝั่งอาคาร 1)
+    addStand(-16.0, -5.6, 0x0ea5e9, 0xbae6fd, 0);  // สีฟ้า (ข้างอาคารสามพรานรวมใจ ฝั่งโดม)
+    addStand(-16.0, -0.2, 0x9333ea, 0xe9d5ff, 0);  // สีม่วง (ข้างอาคารสามพรานรวมใจ ฝั่งใกล้โดม)
 
     addBoxBuilding(-40.2, -9.0, 5.6, 10.6, 3.6, EAST_TILT, cream, roofYellow, 1); // เหลืองบน
     addBoxBuilding(-44.8, -1.8, 11.4, 4.8, 3.8, SOUTH_TILT, cream, roofYellow, 1); // เหลืองกลาง
@@ -618,7 +644,7 @@ export function downloadSingleFileHtml(): void {
     // Entrance Gate (Photo 1 accurate: blue/gold signboard, white steel truss, iron gate, guard booth, white/pink wing, curved white canopy, Thai & yellow flags!)
     {
       const g = new THREE.Group();
-      g.position.set(29.6, 0, -31.8); g.rotation.y = Math.PI / 2 + eastRoadAngle;
+      g.position.set(28.4, 0, -29.2); g.rotation.y = Math.PI / 2 + eastRoadAngle;
       const drive = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 16.0), new THREE.MeshStandardMaterial({ color: 0xc9c3b8 }));
       drive.position.set(0, 0.07, -6.5); drive.receiveShadow = true; g.add(drive);
       [-4.6, -4.0, 4.0, 4.6].forEach((px) => {
@@ -657,10 +683,10 @@ export function downloadSingleFileHtml(): void {
       const boom = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 0.14), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
       boom.position.set(-1.3, 1.68, 0.1); boom.rotation.z = 0.28; g.add(boom);
       // Guard booth with red awning on Left (-X)
-      const booth = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.35, 2.2), whiteMat);
-      booth.position.set(-5.6, 1.18, -1.6); booth.castShadow = true; g.add(booth);
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.2, 3.2), coralMat);
-      awning.position.set(-5.2, 2.42, -1.6); awning.rotation.z = -0.18; g.add(awning);
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.35, 2.0), whiteMat);
+      booth.position.set(-5.0, 1.18, -0.35); booth.castShadow = true; g.add(booth);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.2, 2.8), coralMat);
+      awning.position.set(-4.65, 2.42, -0.35); awning.rotation.z = -0.18; g.add(awning);
       // White & pastel-pink Building 1 wing + curved white canopy on Right (+X)
       const wing = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.2, 8.6), whiteMat);
       wing.position.set(6.0, 3.1, -3.8); wing.castShadow = true; g.add(wing);
@@ -693,7 +719,7 @@ export function downloadSingleFileHtml(): void {
         h.position.set(3.75, 0.32, hz); g.add(h);
       });
       scene.add(g);
-      addNightLight(29.6, 5.4, -31.8, 42, 24);
+      addNightLight(28.4, 5.4, -29.2, 42, 24);
     }
 
     // Exit Gate (Lower Right near Building 2)
@@ -729,11 +755,38 @@ export function downloadSingleFileHtml(): void {
     for (let x = -34; x <= 16; x += 5.0) treeList.push([x, 35.4 + (x + 10) * 0.04, 0.95]);
     for (let z = -22; z <= 18; z += 6.5) treeList.push([eastRoadX(z) + 5.6, z, 0.96]);
     [
-      [-18.2, 4.4, 0.92], [15.8, -30.2, 0.9],
-      [-50.5, -24.5, 1.15], [-50.5, -33.5, 1.12], [-48.5, -17.2, 0.98],
+      [-18.2, 4.4, 0.92], [12.2, -24.2, 0.96], [4.8, -24.1, 1.0],
+      [-3.2, -24.2, 1.02], [-10.8, -24.3, 0.95],
+      [-50.5, -24.5, 1.15], [-50.5, -34.5, 1.12], [-49.5, -17.2, 0.98],
       [19.8, 10.6, 0.88], [19.8, 16.5, 0.88],
     ].forEach((t) => treeList.push(t));
     treeList.forEach(([tx, tz, sc], i) => addTree(tx, tz, sc, i));
+
+    // Shaded seating pavilions (ซุ้มนั่งเล่น) beside Discipline Office north of football field
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8d5a3b, roughness: 0.82 });
+    [[8.6, -24.0], [0.8, -24.0], [-7.0, -24.2]].forEach(([px, pz]) => {
+      const pg = new THREE.Group();
+      pg.position.set(px, 0, pz); pg.rotation.y = SOUTH_TILT * 0.6;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 2.8), concreteMat);
+      base.position.y = 0.12; base.receiveShadow = true; pg.add(base);
+      [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]].forEach(([cx, cz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 2.25, 6), woodMat);
+        post.position.set(cx, 1.32, cz); post.castShadow = true; pg.add(post);
+      });
+      const r = createGableRoof(4.1, 1.15, 3.5, roofTerra, true);
+      r.position.y = 2.38; pg.add(r);
+      const tTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.85), woodMat);
+      tTop.position.y = 0.78; pg.add(tTop);
+      const tLeg = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.56, 0.45), concreteMat);
+      tLeg.position.y = 0.48; pg.add(tLeg);
+      [-0.78, 0.78].forEach((bz) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.32), woodMat);
+        b.position.set(0, 0.48, bz); pg.add(b);
+      });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), lampMat);
+      bulb.position.y = 2.18; pg.add(bulb);
+      scene.add(pg);
+    });
 
     // Red-orange Flame Trees (ต้นหางนกยูง) matching Photo 2 foreground!
     const flameMat = new THREE.MeshStandardMaterial({ color: 0xf94c10, flatShading: true });
@@ -749,8 +802,9 @@ export function downloadSingleFileHtml(): void {
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x3da34d, flatShading: true });
     const flColors = [0xf43f5e, 0xfbbf24, 0xfb7185, 0xc084fc, 0xf97316];
     [
-      [-18.2, -14.8, 1.0, 2.2], [-18.2, -8.4, 1.0, 2.2], [10.2, -29.8, 3.6, 1.1],
-      [1.8, -29.8, 3.0, 1.1], [21.2, -20.5, 1.0, 3.6], [20.4, 1.2, 1.1, 3.8],
+      [-18.2, -14.8, 1.0, 2.2], [-18.2, -8.4, 1.0, 2.2], [10.2, -31.6, 3.6, 1.0],
+      [1.8, -31.6, 3.0, 1.0], [8.6, -21.9, 2.6, 0.8], [0.8, -21.9, 2.6, 0.8],
+      [-7.0, -22.0, 2.6, 0.8], [21.2, -16.5, 1.0, 3.6], [20.4, 1.2, 1.1, 3.8],
       [-18.2, 2.8, 1.0, 2.0],
     ].forEach(([gx, gz, gw, gd], idx) => {
       const bed = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.24, gd), concreteMat);

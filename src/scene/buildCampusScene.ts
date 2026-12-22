@@ -508,54 +508,52 @@ export function buildCampusScene(
     scene.add(rg);
   };
 
-  // 1) North Concrete Road — directly in front of Building 1, Connector Wing, Discipline Office & Canteen
-  addCampusRoad(3.2, -27.2, 51.0, 3.6, SOUTH_EDGE_TILT * 0.6);
-  // Short west spur directly along the front edge of the Outdoor Canteen
-  addCampusRoad(-33.0, -23.6, 23.0, 3.4, SOUTH_EDGE_TILT);
-  // 2) West Concrete Road — directly in front of Building 3 (between Building 3 and Ruamjai/Stands row!)
+  // 1) North Concrete Entrance Road — runs straight from Entrance Gate separating Building 1 (North/Right) from Discipline Office (South/Left)!
+  addCampusRoad(3.2, -29.2, 51.0, 3.8, SOUTH_EDGE_TILT * 0.6);
+  // 2) West Concrete Road — directly in front of Building 3 (between Building 3 / Parking Lot and Ruamjai/Stands row!)
   addCampusRoad(-21.2, -2.5, 49.0, 3.5, Math.PI / 2);
   // 3) South Concrete Road — clearly separating Building 2 from the Multipurpose Dome!
   addCampusRoad(-2.5, 22.2, 53.0, 4.2, SOUTH_EDGE_TILT);
-  // 4) East Concrete Road — connecting Entrance Gate past Field & Dome straight to Building 2 & Exit Gate
-  addCampusRoad(23.5, -1.8, 52.0, 3.5, Math.PI / 2 + eastRoadAngle);
-  // Smooth concrete connector pads at the 4 corners & Exit Gate spur
-  addGroundPad(6.5, 6.5, -21.2, -26.0, 0, 0xd6d2c9, 0.095);
+  // 4) East Concrete Road — runs along East fence past Discipline Office, Field & Dome straight to Building 2 & Exit Gate
+  addCampusRoad(23.0, -2.5, 51.0, 3.2, Math.PI / 2 + eastRoadAngle);
+  // Smooth concrete connector pads at the 4 corners & Gate spurs
+  addGroundPad(6.5, 6.5, -21.2, -28.0, 0, 0xd6d2c9, 0.095);
   addGroundPad(6.5, 6.5, -21.2, 22.4, 0, 0xd6d2c9, 0.095);
   addGroundPad(6.5, 6.5, 22.2, 22.2, 0, 0xd6d2c9, 0.095);
   addGroundPad(6.2, 7.6, 22.5, 25.4, eastRoadAngle, 0xd6d2c9, 0.095);
-  addGroundPad(9.0, 6.2, 25.6, -29.2, eastRoadAngle, 0xd6d2c9, 0.095);
+  addGroundPad(9.6, 6.2, 25.4, -29.2, eastRoadAngle, 0xd6d2c9, 0.095);
   // Subtle pedestrian concrete apron directly under Ruamjai & 4 Cheering Stands
   addGroundPad(4.4, 28.5, -16.0, -11.6, 0, 0xd1cbc0, 0.06);
 
-  // --- OPEN CONCRETE PARKING LOT (Between Outdoor Canteen, Building 3 & behind Ruamjai/stands!) ---
+  // --- OPEN CONCRETE PARKING LOT (Wide-open concrete yard right between the 2 attached canteens & Building 3!) ---
   {
-    const px = -32.6;
-    const pz = -20.2;
-    const pw = 21.6;
-    const pd = 10.6;
+    const px = -35.2;
+    const pz = -20.9;
+    const pw = 25.0;
+    const pd = 10.4;
     const lot = addGroundPad(pw, pd, px, pz, SOUTH_EDGE_TILT, 0xd4d0c7, 0.085);
     lot.receiveShadow = true;
 
-    // White parking stall lines along north edge (facing Outdoor Canteen)
+    // Subtle white parking stall lines along north edge facing the twin blue-roofed canteens
     const lineMat = track(makeStandard(0xf8fafc, 0.85, 0.0));
     const lotGroup = new THREE.Group();
     lotGroup.position.set(px, 0.135, pz);
     lotGroup.rotation.y = SOUTH_EDGE_TILT;
     for (let i = -4; i <= 4; i++) {
-      const lx = i * 2.3;
+      const lx = i * 2.5;
       const line = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.02, 3.2)), lineMat);
       line.position.set(lx, 0, -3.1);
       lotGroup.add(line);
     }
-    const backLine = new THREE.Mesh(track(new THREE.BoxGeometry(18.6, 0.02, 0.14)), lineMat);
+    const backLine = new THREE.Mesh(track(new THREE.BoxGeometry(20.2, 0.02, 0.14)), lineMat);
     backLine.position.set(0, 0, -4.7);
     lotGroup.add(backLine);
 
     // Subtle parked low-poly cars inside a few stalls (keeping the lot open & spacious!)
     const parkedSpecs: [number, number, number][] = [
-      [-5.75, -3.1, 0xf8fafc],
-      [-1.15, -3.1, 0x94a3b8],
-      [5.75, -3.1, 0xef4444],
+      [-6.25, -3.1, 0xf8fafc],
+      [-1.25, -3.1, 0x94a3b8],
+      [6.25, -3.1, 0xef4444],
     ];
     parkedSpecs.forEach(([cx, cz, color]) => {
       const pc = createLowPolyCar(color, matCarHeadlight, matCarTaillight);
@@ -748,25 +746,25 @@ export function buildCampusScene(
     }
     scene.add(fg);
   };
-  // North perimeter wall (behind Canteen, Connector Wing, Building 1 & Discipline Office)
-  addFenceWall(83.0, -11.8, -42.5, SOUTH_EDGE_TILT);
+  // North perimeter wall (behind Canteen, Connector Wing & Building 1)
+  addFenceWall(83.0, -11.8, -44.2, SOUTH_EDGE_TILT);
   // South perimeter wall (behind Building 2 & yellow wings)
   addFenceWall(75.0, -16.0, 33.8, SOUTH_EDGE_TILT);
-  // West perimeter wall (behind yellow buildings, auxiliary sheds & Canteen)
-  addFenceWall(76.6, -53.4, -6.1, Math.PI / 2);
-  // East perimeter wall: North corner stub -> gap for Entrance Gate -> main middle wall -> gap for Exit Gate -> South corner stub
-  addFenceWall(4.2, eastRoadCenterX(-38.6) - 4.8, -38.6, Math.PI / 2 + eastRoadAngle);
-  addFenceWall(50.8, eastRoadCenterX(-1.6) - 4.8, -1.6, Math.PI / 2 + eastRoadAngle);
+  // West perimeter wall (behind yellow buildings, auxiliary sheds & twin Canteens)
+  addFenceWall(78.4, -53.4, -5.2, Math.PI / 2);
+  // East perimeter wall: North corner stub -> gap for Entrance Gate (-29.2) -> main middle wall -> gap for Exit Gate (27.6) -> South corner stub
+  addFenceWall(9.0, eastRoadCenterX(-39.6) - 4.8, -39.6, Math.PI / 2 + eastRoadAngle);
+  addFenceWall(48.6, eastRoadCenterX(1.0) - 4.8, 1.0, Math.PI / 2 + eastRoadAngle);
   addFenceWall(4.2, eastRoadCenterX(33.4) - 4.8, 33.4, Math.PI / 2 + eastRoadAngle);
 
   // --- 1. FOOTBALL FIELD (Center of School!) ---
   {
     const g = new THREE.Group();
-    g.position.set(4.4, 0, -10.8);
+    g.position.set(4.4, 0, -8.4);
     g.rotation.y = SOUTH_EDGE_TILT * 0.4;
 
     const fieldW = 32.8;
-    const fieldD = 26.8;
+    const fieldD = 24.8;
     const turfGeo = track(new THREE.BoxGeometry(fieldW, 0.18, fieldD));
     const turfMat = track(
       makeStandard(0xffffff, 0.94, 0.0, {
@@ -877,12 +875,12 @@ export function buildCampusScene(
     registerLocation('football', g, turf);
   }
 
-  // --- 2. BUILDING 1 (Top center, above North Road & football field — Flagpole moved inside Dome!) ---
+  // --- 2. BUILDING 1 (Top center, North side of Concrete Entrance Road — Flagpole moved inside Dome!) ---
   let flagMesh: THREE.Mesh | null = null;
   let flagBasePos: Float32Array | null = null;
   {
     const g = new THREE.Group();
-    g.position.set(4.2, 0, -34.2);
+    g.position.set(4.2, 0, -35.8);
     g.rotation.y = SOUTH_EDGE_TILT;
 
     const w = 30.0;
@@ -932,84 +930,99 @@ export function buildCampusScene(
     }
 
     // Central ground entrance portico facing North Internal Road
-    const portico = new THREE.Mesh(track(new THREE.BoxGeometry(5.6, 2.5, 1.8)), matTeal);
-    portico.position.set(0, 1.25, d / 2 + 0.9);
+    const portico = new THREE.Mesh(track(new THREE.BoxGeometry(5.6, 2.5, 1.4)), matTeal);
+    portico.position.set(0, 1.25, d / 2 + 0.65);
     portico.castShadow = true;
     g.add(portico);
 
     // Cute Thai wooden Sala resting beside the front portico (clear of North Road!)
     const sala = new THREE.Group();
-    sala.position.set(8.2, 0, d / 2 + 1.8);
-    const salaBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.9, 0.32, 2.4)), matConcrete);
-    salaBase.position.y = 0.16;
+    sala.position.set(8.2, 0, d / 2 + 0.85);
+    const salaBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.3, 1.8)), matConcrete);
+    salaBase.position.y = 0.15;
     sala.add(salaBase);
-    [[-1.05, -0.85], [1.05, -0.85], [-1.05, 0.85], [1.05, 0.85]].forEach(([px, pz]) => {
+    [[-0.95, -0.65], [0.95, -0.65], [-0.95, 0.65], [0.95, 0.65]].forEach(([px, pz]) => {
       const p = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.1, 2.1, 6)), matWarmWood);
       p.position.set(px, 1.35, pz);
       p.castShadow = true;
       sala.add(p);
     });
-    const salaRoof = createHippedRoof(3.6, 1.3, 3.1, 0.8, matRoofTerracotta);
+    const salaRoof = createHippedRoof(3.2, 1.2, 2.4, 0.7, matRoofTerracotta);
     salaRoof.position.y = 2.35;
     sala.add(salaRoof);
     g.add(sala);
 
-    addNightLight(4.2, 6, -28.0, 0xffd27a, 34, 24);
+    addNightLight(4.2, 6, -30.5, 0xffd27a, 34, 24);
     registerLocation('building1', g);
   }
 
-  // --- 3. DISCIPLINE OFFICE / ห้องปกครอง (Upper right between Building 1 & Entrance, north of North Road!) ---
+  // --- 3. DISCIPLINE OFFICE / ห้องปกครอง (South side of Entrance Road — separated from Building 1 by concrete road, matching Photo 1!) ---
   {
     const g = new THREE.Group();
-    g.position.set(21.6, 0, -32.2);
+    g.position.set(18.6, 0, -24.0);
     g.rotation.y = SOUTH_EDGE_TILT;
 
-    const w = 10.6;
-    const d = 5.0;
+    const w = 9.0;
+    const d = 4.4;
     const h = 3.2;
-    addContactShadow(g, w + 3, d + 3);
+    addContactShadow(g, w + 2.6, d + 2.6);
 
-    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    // Soft pastel pink-cream walls matching entrance Photo 1 left side!
+    const matDisciplineWall = track(makeStandard(0xf2d1d6, 0.82, 0.02));
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matDisciplineWall);
     body.position.y = h / 2 + 0.15;
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
 
-    const basePlinth = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.8, 0.35, d + 1.4)), matConcrete);
-    basePlinth.position.set(0, 0.17, 0.35);
+    const basePlinth = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.7, 0.35, d + 1.0)), matConcrete);
+    basePlinth.position.set(0, 0.17, -0.2);
     g.add(basePlinth);
 
-    // Rich reddish-brown hipped roof (distinctive match with aerial photo!)
-    const roof = createHippedRoof(w + 1.8, 2.2, d + 2.0, 1.8, matRoofTerracotta);
+    // Rich reddish-brown hipped roof (distinctive match with aerial & entrance photo!)
+    const roof = createHippedRoof(w + 1.6, 2.1, d + 1.8, 1.6, matRoofTerracotta);
     roof.position.y = h + 0.1;
     g.add(roof);
 
-    // Front porch columns
+    // Red front awning facing North onto the entrance concrete road (exact match to Photo 1 left!)
+    const awning = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w + 0.6, 0.18, 1.35)),
+      matCoralBand,
+    );
+    awning.position.set(0, 2.45, -d / 2 - 0.55);
+    awning.rotation.x = -0.18;
+    awning.castShadow = true;
+    g.add(awning);
+
+    // Front porch columns facing North road (-Z)
     for (let i = -2; i <= 2; i++) {
-      const col = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, h - 0.1, 0.28)), matWhiteWall);
-      col.position.set(i * 2.5, h / 2 + 0.15, d / 2 + 0.65);
+      const col = new THREE.Mesh(track(new THREE.BoxGeometry(0.26, h - 0.1, 0.26)), matWhiteWall);
+      col.position.set(i * 2.1, h / 2 + 0.15, -d / 2 - 0.55);
       col.castShadow = true;
       g.add(col);
     }
 
-    // Warm door & glowing windows
-    const door = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 2.2, 0.14)), matWarmWood);
-    door.position.set(0, 1.25, d / 2 + 0.05);
+    // Warm door & glowing windows facing North toward Building 1 across the concrete road
+    const door = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 2.15, 0.14)), matWarmWood);
+    door.position.set(0, 1.25, -d / 2 - 0.05);
     g.add(door);
 
-    [-3.4, -1.9, 1.9, 3.4].forEach((wx) => {
-      const win = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 1.2, 0.14)), matWindowWarm);
-      win.position.set(wx, 1.75, d / 2 + 0.05);
-      g.add(win);
+    [-2.9, -1.5, 1.5, 2.9].forEach((wx) => {
+      const winN = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 1.15, 0.14)), matWindowWarm);
+      winN.position.set(wx, 1.75, -d / 2 - 0.05);
+      g.add(winN);
+      const winS = winN.clone();
+      winS.position.z = d / 2 + 0.05;
+      g.add(winS);
     });
 
-    // Cute hedge planters in front
-    [-3.8, 3.8].forEach((px) => {
+    // Cute hedge planters along road edge
+    [-3.1, 3.1].forEach((px) => {
       const planter = new THREE.Mesh(
-        track(new THREE.BoxGeometry(2.2, 0.6, 0.8)),
+        track(new THREE.BoxGeometry(2.0, 0.55, 0.65)),
         track(makeLowPoly(0x47a047, 0.9, 0.0)),
       );
-      planter.position.set(px, 0.3, d / 2 + 1.4);
+      planter.position.set(px, 0.28, -d / 2 - 1.1);
       g.add(planter);
     });
 
@@ -1019,7 +1032,7 @@ export function buildCampusScene(
   // --- 4. CANTEEN (Flush directly beside Building 1's 2-story Connector Wing!) ---
   {
     const g = new THREE.Group();
-    g.position.set(-33.2, 0, -35.87);
+    g.position.set(-33.2, 0, -37.47);
     g.rotation.y = SOUTH_EDGE_TILT;
 
     const w = 24.0;
@@ -1134,64 +1147,73 @@ export function buildCampusScene(
     greenCanopy.castShadow = true;
     g.add(greenCanopy);
 
-    // --- PART 2: OUTDOOR CANTEEN / โรงอาหารด้านนอก (Bright blue-roofed pavilion attached flush right against Canteen front!) ---
-    const outCanteen = new THREE.Group();
-    outCanteen.position.set(-2.4, 0, d / 2 + 3.2);
-    const ocW = 16.2;
-    const ocD = 5.4;
-    const ocH = 2.65;
-
-    const ocFloor = new THREE.Mesh(track(new THREE.BoxGeometry(ocW, 0.2, ocD)), matConcrete);
-    ocFloor.position.y = 0.1;
-    ocFloor.receiveShadow = true;
-    outCanteen.add(ocFloor);
-
+    // --- PART 2: TWIN ATTACHED OUTDOOR CANTEENS (โรงอาหาร 2 หลังติดกัน หลังคาสีฟ้า!) ---
     const matRoofBlue = track(makeStandard(0x2563eb, 0.52, 0.22));
-    const ocRoof = createGableRoof(ocW + 0.8, 1.38, ocD + 0.8, matRoofBlue, true);
-    ocRoof.position.y = ocH;
-    outCanteen.add(ocRoof);
-
-    for (let i = -3; i <= 3; i++) {
-      [-ocD / 2 + 0.45, ocD / 2 - 0.45].forEach((cz) => {
-        const col = new THREE.Mesh(
-          track(new THREE.CylinderGeometry(0.11, 0.13, ocH, 6)),
-          matSteelWhite,
-        );
-        col.position.set(i * 2.45, ocH / 2, cz);
-        col.castShadow = true;
-        outCanteen.add(col);
-      });
-    }
-
-    for (let r = -1; r <= 1; r += 2) {
-      for (let i = -2; i <= 2; i++) {
-        const t = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.12, 0.78)), tableMat);
-        t.position.set(i * 2.7, 0.74, r * 1.2);
-        outCanteen.add(t);
-        const bf = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.1, 0.28)), benchMat);
-        bf.position.set(i * 2.7, 0.44, r * 1.2 + 0.52);
-        outCanteen.add(bf);
-        const bb = bf.clone();
-        bb.position.z = r * 1.2 - 0.52;
-        outCanteen.add(bb);
+    const matRoofBlueAlt = track(makeStandard(0x1d4ed8, 0.52, 0.22));
+    const addOutdoorCanteenHall = (cx: number, cw: number, cd: number, roofMat: THREE.Material) => {
+      const hall = new THREE.Group();
+      hall.position.set(cx, 0, d / 2 + 3.6);
+      const ch = 2.65;
+      const floor = new THREE.Mesh(track(new THREE.BoxGeometry(cw, 0.2, cd)), matConcrete);
+      floor.position.y = 0.1;
+      floor.receiveShadow = true;
+      hall.add(floor);
+      const hRoof = createGableRoof(cw + 0.6, 1.38, cd + 0.8, roofMat, true);
+      hRoof.position.y = ch;
+      hall.add(hRoof);
+      const colSteps = Math.max(2, Math.floor(cw / 2.6));
+      for (let i = 0; i <= colSteps; i++) {
+        const px = ((i / colSteps) - 0.5) * (cw - 0.8);
+        [-cd / 2 + 0.45, cd / 2 - 0.45].forEach((cz) => {
+          const col = new THREE.Mesh(
+            track(new THREE.CylinderGeometry(0.11, 0.13, ch, 6)),
+            matSteelWhite,
+          );
+          col.position.set(px, ch / 2, cz);
+          col.castShadow = true;
+          hall.add(col);
+        });
       }
-    }
+      const tblCols = Math.max(2, Math.floor((cw - 1.2) / 2.6));
+      for (let r = -1; r <= 1; r += 2) {
+        for (let i = 0; i < tblCols; i++) {
+          const tx = ((i + 0.5) / tblCols - 0.5) * (cw - 1.4);
+          const t = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.12, 0.78)), tableMat);
+          t.position.set(tx, 0.74, r * 1.25);
+          hall.add(t);
+          const bf = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.1, 0.28)), benchMat);
+          bf.position.set(tx, 0.44, r * 1.25 + 0.52);
+          hall.add(bf);
+          const bb = bf.clone();
+          bb.position.z = r * 1.25 - 0.52;
+          hall.add(bb);
+        }
+      }
+      [-cw * 0.28, cw * 0.28].forEach((lx) => {
+        const ol = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.12, 0.32)), matDomeLight);
+        ol.position.set(lx, ch - 0.1, 0);
+        hall.add(ol);
+      });
+      // Blue awning lip facing south onto the open concrete parking lot
+      const lip = new THREE.Mesh(track(new THREE.BoxGeometry(cw + 0.3, 0.16, 1.3)), roofMat);
+      lip.position.set(0, 2.38, cd / 2 + 0.45);
+      lip.rotation.x = 0.14;
+      hall.add(lip);
+      g.add(hall);
+    };
+    // Canteen 2A (East blue-roofed bay attached flush to main indoor canteen!)
+    addOutdoorCanteenHall(3.2, 13.6, 5.8, matRoofBlue);
+    // Canteen 2B (West blue-roofed bay attached flush RIGHT BESIDE 2A — 2 canteens together!)
+    addOutdoorCanteenHall(-10.0, 12.6, 5.8, matRoofBlueAlt);
 
-    [-4.2, 0, 4.2].forEach((lx) => {
-      const ol = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.12, 0.32)), matDomeLight);
-      ol.position.set(lx, ocH - 0.1, 0);
-      outCanteen.add(ol);
-    });
-    g.add(outCanteen);
-
-    addNightLight(-33.0, 4.5, -26.5, 0xffd27a, 38, 28);
+    addNightLight(-33.0, 4.5, -28.0, 0xffd27a, 42, 30);
     registerLocation('canteen', g);
   }
 
   // --- 4B. ATTACHED 2-STORY CONNECTOR WING (Flush between Building 1 & Canteen — looks like a real building beside Building 1!) ---
   {
     const g = new THREE.Group();
-    g.position.set(-16.0, 0, -35.11);
+    g.position.set(-16.0, 0, -36.71);
     g.rotation.y = SOUTH_EDGE_TILT;
 
     const w = 10.6;
@@ -1315,10 +1337,71 @@ export function buildCampusScene(
     stair.castShadow = true;
     g.add(stair);
 
+    // --- JAY CHANATHIP ("The Inspiration") MURAL on North End Wall of Building 3 (exact match to Photo 2!) ---
+    const matMuralWall = track(makeStandard(0xd99b66, 0.82, 0.02));
+    const muralFrame = new THREE.Mesh(track(new THREE.BoxGeometry(w - 0.4, 5.2, 0.24)), matMuralWall);
+    muralFrame.position.set(0, 4.15, -d / 2 - 0.08);
+    g.add(muralFrame);
+
+    // Create CanvasTexture with warm stylized fallback that auto-upgrades to the real cropped mural photo
+    const muralCanvas = document.createElement('canvas');
+    muralCanvas.width = 768;
+    muralCanvas.height = 512;
+    const mctx = muralCanvas.getContext('2d');
+    if (mctx) {
+      mctx.fillStyle = '#efe084';
+      mctx.fillRect(0, 0, 768, 512);
+      // Wavy Thai flag brush stripes
+      mctx.fillStyle = '#dc2626';
+      mctx.fillRect(0, 90, 768, 56);
+      mctx.fillRect(0, 310, 768, 56);
+      mctx.fillStyle = '#1e3a8a';
+      mctx.fillRect(0, 196, 768, 72);
+      // Stylized player jersey silhouette while photo decodes
+      mctx.fillStyle = '#2563eb';
+      mctx.beginPath();
+      mctx.ellipse(384, 490, 185, 130, 0, Math.PI, Math.PI * 2);
+      mctx.fill();
+      mctx.fillStyle = '#c27b52';
+      mctx.beginPath();
+      mctx.arc(384, 235, 86, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.fillStyle = '#1f2937';
+      mctx.font = 'bold 42px sans-serif';
+      mctx.fillText('The Inspiration', 64, 466);
+    }
+    const muralTex = track(new THREE.CanvasTexture(muralCanvas));
+    muralTex.colorSpace = THREE.SRGBColorSpace;
+    const muralImg = new Image();
+    muralImg.crossOrigin = 'anonymous';
+    muralImg.onload = () => {
+      if (!mctx) return;
+      mctx.clearRect(0, 0, muralCanvas.width, muralCanvas.height);
+      mctx.drawImage(muralImg, 0, 0, muralCanvas.width, muralCanvas.height);
+      muralTex.needsUpdate = true;
+    };
+    muralImg.src = '/assets/aistudio/IMG_20261222_221712_5873ae8f.jpg';
+
+    const muralMat = track(makeStandard(0xffffff, 0.78, 0.02, { map: muralTex }));
+    const muralPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(7.6, 4.7)), muralMat);
+    muralPlane.position.set(0, 4.2, -d / 2 - 0.22);
+    muralPlane.rotation.y = Math.PI; // Face North toward Open Concrete Parking Lot & Canteens!
+    g.add(muralPlane);
+
+    // Yellow corrugated porch canopy right below the mural (matches Photo 2 bottom edge & drone photo!)
+    const northYellowCanopy = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w + 1.2, 0.26, 2.2)),
+      track(makeStandard(0xfacc15, 0.55, 0.12)),
+    );
+    northYellowCanopy.position.set(0, 1.72, -d / 2 - 1.0);
+    northYellowCanopy.rotation.x = -0.14;
+    northYellowCanopy.castShadow = true;
+    g.add(northYellowCanopy);
+
     registerLocation('building3', g);
   }
 
-  // --- 5B. RUAMJAI BUILDING / อาคารรวมใจ (Center of the single straight cheering-stand row along the west edge of pitch!) ---
+  // --- 5B. RUAMJAI BUILDING / อาคารสามพรานรวมใจ (Center of the single straight cheering-stand row along the west edge of pitch!) ---
   {
     const g = new THREE.Group();
     g.position.set(-16.0, 0, -11.6);
@@ -1396,7 +1479,7 @@ export function buildCampusScene(
       g.add(blueTrim);
     });
 
-    // Crisp Thai signboard "อาคารรวมใจ" facing the football field (+X)
+    // Crisp Thai signboard "อาคารสามพรานรวมใจ" facing the football field (+X)
     const rSignMat = track(
       makeStandard(0xffffff, 0.45, 0.08, { map: textures.ruamjaiSign }),
     );
@@ -1490,8 +1573,8 @@ export function buildCampusScene(
     return sg;
   };
 
-  // ALL 4 stands stand in ONE straight vertical line beside อาคารรวมใจ facing East (+X) onto the football field!
-  // Pair 1: ฝั่งอาคาร 1 (North of อาคารรวมใจ) — สีเหลือง (Yellow) & สีเขียว (Green)
+  // ALL 4 stands stand in ONE straight vertical line beside อาคารสามพรานรวมใจ facing East (+X) onto the football field!
+  // Pair 1: ฝั่งอาคาร 1 (North of อาคารสามพรานรวมใจ) — สีเหลือง (Yellow) & สีเขียว (Green)
   {
     const northStands = new THREE.Group();
     northStands.add(createSteppedStand(-16.0, -23.0, 4.4, 0xfacc15, 0xfef08a, 0)); // สีเหลือง
@@ -1499,10 +1582,10 @@ export function buildCampusScene(
     registerLocation('stands-north', northStands);
   }
 
-  // Pair 2: ฝั่งโดม (South of อาคารรวมใจ) — สีฟ้า (Blue) & สีม่วง (Purple)
+  // Pair 2: ฝั่งโดม (South of อาคารสามพรานรวมใจ) — สีฟ้า (Blue) & สีม่วง (Purple)
   {
     const southStands = new THREE.Group();
-    southStands.add(createSteppedStand(-16.0, -5.6, 4.4, 0x0ea5e9, 0xbae6fd, 0)); // สีฟ้า — ติดข้างอาคารรวมใจ
+    southStands.add(createSteppedStand(-16.0, -5.6, 4.4, 0x0ea5e9, 0xbae6fd, 0)); // สีฟ้า — ติดข้างอาคารสามพรานรวมใจ
     southStands.add(createSteppedStand(-16.0, -0.2, 4.4, 0x9333ea, 0xe9d5ff, 0)); // สีม่วง — ฝั่งใกล้โดม (ห่างจากโดม)
     registerLocation('stands-south', southStands);
   }
@@ -1759,11 +1842,11 @@ export function buildCampusScene(
     registerLocation('building2', g);
   }
 
-  // --- 9. ENTRANCE GATE / ประตูทางเข้า (Upper Right on East Public Road — exact match to Photo 1!) ---
+  // --- 9. ENTRANCE GATE / ประตูทางเข้า (Upper Right on East Public Road aligned squarely with North Concrete Entrance Road — exact match to Photo 1!) ---
   {
     const g = new THREE.Group();
-    g.position.set(29.6, 0, -31.8);
-    g.rotation.y = Math.PI / 2 + eastRoadAngle; // Local +Z faces East onto public road; +X = Right (Building 1 side), -X = Left
+    g.position.set(28.4, 0, -29.2);
+    g.rotation.y = Math.PI / 2 + eastRoadAngle; // Local +Z faces East onto public road; +X = Right (Building 1 side), -X = Left (Discipline Office side)
 
     // Concrete driveway leading straight from East road into school
     const driveway = new THREE.Mesh(
@@ -1849,21 +1932,21 @@ export function buildCampusScene(
     bar.rotation.z = 0.28;
     g.add(bar);
 
-    // Left-side (-X) Security guard booth with RED awning canopy (Photo 1 left!)
-    const booth = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 2.35, 2.2)), matWhiteWall);
-    booth.position.set(-5.6, 1.18, -1.6);
+    // Left-side (-X) Security guard booth with RED awning canopy (Photo 1 left — tucked cleanly along East fence pier!)
+    const booth = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 2.35, 2.0)), matWhiteWall);
+    booth.position.set(-5.0, 1.18, -0.35);
     booth.castShadow = true;
     g.add(booth);
     const boothAwning = new THREE.Mesh(
-      track(new THREE.BoxGeometry(2.9, 0.2, 3.2)),
+      track(new THREE.BoxGeometry(2.7, 0.2, 2.8)),
       matCoralBand,
     );
-    boothAwning.position.set(-5.2, 2.42, -1.6);
+    boothAwning.position.set(-4.65, 2.42, -0.35);
     boothAwning.rotation.z = -0.18;
     boothAwning.castShadow = true;
     g.add(boothAwning);
-    const boothWin = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.9, 0.12)), matWindowWarm);
-    boothWin.position.set(-5.6, 1.55, -0.46);
+    const boothWin = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.9, 0.12)), matWindowWarm);
+    boothWin.position.set(-5.0, 1.55, 0.68);
     g.add(boothWin);
 
     // Right-side (+X) White & Pastel Pink Building Wing edge matching Photo 1 right!
@@ -1922,7 +2005,7 @@ export function buildCampusScene(
       g.add(hedge);
     });
 
-    addNightLight(29.6, 5.4, -31.8, 0xffd584, 42, 24);
+    addNightLight(28.4, 5.4, -29.2, 0xffd584, 42, 24);
     registerLocation('gate-in', g);
   }
 
@@ -2031,12 +2114,15 @@ export function buildCampusScene(
   for (let z = -22; z <= 18; z += 6.5) {
     treeCoords.push([eastRoadCenterX(z) + 5.6, z, 0.96]);
   }
-  // Subtle trees flanking outer edges & lush shade trees clear of roads, parking lot & fence!
+  // Subtle trees flanking outer edges & lush shade trees right beside Discipline Office & seating pavilions!
   treeCoords.push([-18.2, 4.4, 0.92]);
-  treeCoords.push([15.8, -30.2, 0.9]);
+  treeCoords.push([12.2, -24.2, 0.96]);
+  treeCoords.push([4.8, -24.1, 1.0]);
+  treeCoords.push([-3.2, -24.2, 1.02]);
+  treeCoords.push([-10.8, -24.3, 0.95]);
   treeCoords.push([-50.5, -24.5, 1.1]);
-  treeCoords.push([-50.5, -33.5, 1.08]);
-  treeCoords.push([-48.5, -17.2, 0.98]);
+  treeCoords.push([-50.5, -34.5, 1.08]);
+  treeCoords.push([-49.5, -17.2, 0.98]);
   // Trees flanking Dome east side & far west of Building 3
   treeCoords.push([19.8, 10.6, 0.88]);
   treeCoords.push([19.8, 16.5, 0.88]);
@@ -2077,6 +2163,48 @@ export function buildCampusScene(
   addFlameTree(12.2, 4.2, 0.9);
   addFlameTree(-18.2, 4.2, 0.92);
 
+  // --- SEATING PAVILIONS / ซุ้มนั่งเล่น (Between Discipline Office & Football Field north edge — circled area!) ---
+  const addSeatingPavilion = (px: number, pz: number, rotY = SOUTH_EDGE_TILT * 0.6) => {
+    const pg = new THREE.Group();
+    pg.position.set(px, 0, pz);
+    pg.rotation.y = rotY;
+    const pw = 3.4;
+    const pd = 2.8;
+    const base = new THREE.Mesh(track(new THREE.BoxGeometry(pw, 0.24, pd)), matConcrete);
+    base.position.y = 0.12;
+    base.receiveShadow = true;
+    pg.add(base);
+    [[-pw / 2 + 0.3, -pd / 2 + 0.3], [pw / 2 - 0.3, -pd / 2 + 0.3], [-pw / 2 + 0.3, pd / 2 - 0.3], [pw / 2 - 0.3, pd / 2 - 0.3]].forEach(([cx, cz]) => {
+      const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.11, 2.25, 6)), matWarmWood);
+      post.position.set(cx, 1.32, cz);
+      post.castShadow = !isSoftwareGl;
+      pg.add(post);
+    });
+    const roof = createHippedRoof(pw + 0.7, 1.18, pd + 0.7, 0.65, matRoofTerracotta);
+    roof.position.y = 2.38;
+    pg.add(roof);
+    // Wooden table & twin benches inside
+    const tableTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.12, 0.85)), matWarmWood);
+    tableTop.position.y = 0.78;
+    pg.add(tableTop);
+    const tableLeg = new THREE.Mesh(track(new THREE.BoxGeometry(1.2, 0.56, 0.45)), matConcrete);
+    tableLeg.position.y = 0.48;
+    pg.add(tableLeg);
+    [-0.78, 0.78].forEach((bz) => {
+      const bench = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.1, 0.32)), matWarmWood);
+      bench.position.set(0, 0.48, bz);
+      pg.add(bench);
+    });
+    // Soft warm lamp bulb hanging inside pavilion
+    const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.15, 8, 6)), matLampBulb);
+    bulb.position.y = 2.18;
+    pg.add(bulb);
+    scene.add(pg);
+  };
+  addSeatingPavilion(8.6, -24.0);
+  addSeatingPavilion(0.8, -24.0);
+  addSeatingPavilion(-7.0, -24.2);
+
   // Lush trimmed bushes & colorful flowerbed gardens clear of internal roads!
   const bushMat = track(makeLowPoly(0x3da34d, 0.9, 0.0));
   const flowerPalette = [0xf43f5e, 0xfbbf24, 0xfb7185, 0xc084fc, 0xf97316];
@@ -2084,9 +2212,12 @@ export function buildCampusScene(
     // [x, z, width, depth]
     [-18.2, -14.8, 1.0, 2.2], // Beside Ruamjai
     [-18.2, -8.4, 1.0, 2.2],
-    [10.2, -29.8, 3.6, 1.1], // Building 1 front edge
-    [1.8, -29.8, 3.0, 1.1],
-    [21.2, -20.5, 1.0, 3.6], // East pitch garden strip
+    [10.2, -31.6, 3.6, 1.0], // Building 1 front edge
+    [1.8, -31.6, 3.0, 1.0],
+    [8.6, -21.9, 2.6, 0.8], // Beside seating pavilions (north edge of football field!)
+    [0.8, -21.9, 2.6, 0.8],
+    [-7.0, -22.0, 2.6, 0.8],
+    [21.2, -16.5, 1.0, 3.6], // East pitch garden strip (clear of Discipline Office!)
     [20.4, 1.2, 1.1, 3.8],
     [-18.2, 2.8, 1.0, 2.0], // Near purple stand
   ];

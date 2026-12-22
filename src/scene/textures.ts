@@ -342,7 +342,7 @@ function createSignTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 42px "Prompt", "Tahoma", sans-serif';
-  ctx.fillText(title, w / 2, subtitle ? h * 0.41 : h * 0.52);
+  ctx.fillText(title, w / 2, subtitle ? h * 0.41 : h * 0.52, w - 44);
 
   if (subtitle) {
     ctx.fillStyle = '#fde68a';
@@ -450,7 +450,7 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
     anisotropy,
   );
   const ruamjaiSign = createSignTexture(
-    'อาคารรวมใจ',
+    'อาคารสามพรานรวมใจ',
     '',
     '#0369a1',
     '#fde047',
