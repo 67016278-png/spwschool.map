@@ -1,0 +1,2404 @@
+import * as THREE from 'three';
+import {
+  CAMPUS_AXIS_TILT,
+  CAMPUS_LOCATIONS,
+  SOUTH_EDGE_TILT,
+  eastRoadCenterX,
+  southRoadCenterZ,
+} from '../data/campusLocations';
+import { CampusTextureSet } from './textures';
+
+export interface PickableEntry {
+  locationId: string;
+  mesh: THREE.Object3D;
+}
+
+export interface AnimatedCar {
+  group: THREE.Group;
+  axis: 'east' | 'south';
+  direction: 1 | -1;
+  progress: number;
+  speed: number;
+  laneOffset: number;
+}
+
+export interface CampusSceneHandle {
+  scene: THREE.Scene;
+  pickables: PickableEntry[];
+  locationGroups: Map<string, THREE.Group>;
+  updateTimeOfDay: (hour: number) => void;
+  updateAnimation: (elapsed: number, delta: number) => void;
+  setHighlightLocation: (id: string | null) => void;
+  dispose: () => void;
+}
+
+function makeStandard(
+  color: number | string,
+  roughness = 0.78,
+  metalness = 0.04,
+  extra: Partial<THREE.MeshStandardMaterialParameters> = {},
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    metalness,
+    flatShading: false,
+    ...extra,
+  });
+}
+
+function makeLowPoly(
+  color: number | string,
+  roughness = 0.85,
+  metalness = 0.02,
+  extra: Partial<THREE.MeshStandardMaterialParameters> = {},
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    metalness,
+    flatShading: true,
+    ...extra,
+  });
+}
+
+/** Creates a classic pitched hipped or gable roof via beveled prism/cone-like geometry */
+function createGableRoof(
+  width: number,
+  height: number,
+  depth: number,
+  material: THREE.Material,
+  ridgeAlongX = true,
+): THREE.Mesh {
+  const span = ridgeAlongX ? depth : width;
+  const len = ridgeAlongX ? width : depth;
+  const half = span / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-half, 0);
+  shape.lineTo(0, height);
+  shape.lineTo(half, 0);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: len,
+    bevelEnabled: false,
+    steps: 1,
+  });
+  geo.translate(0, 0, -len / 2);
+
+  // Normalize UVs cleanly for corrugated roof textures
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const pz = pos.getZ(i);
+    uv.setXY(i, (pz + len / 2) / len, (px + half) / span);
+  }
+  uv.needsUpdate = true;
+
+  if (ridgeAlongX) {
+    geo.rotateY(Math.PI / 2);
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Creates a hipped roof (wider top ridge tapering gracefully on all 4 sides) */
+function createHippedRoof(
+  width: number,
+  height: number,
+  depth: number,
+  ridgeInset: number,
+  material: THREE.Material,
+): THREE.Mesh {
+  const hw = width / 2;
+  const hd = depth / 2;
+  const rw = Math.max(0.2, hw - ridgeInset);
+
+  const vertices = new Float32Array([
+    // Front slope (+Z)
+    -hw, 0, hd,  hw, 0, hd,  rw, height, 0,
+    -hw, 0, hd,  rw, height, 0,  -rw, height, 0,
+    // Back slope (-Z)
+    hw, 0, -hd,  -hw, 0, -hd,  -rw, height, 0,
+    hw, 0, -hd,  -rw, height, 0,  rw, height, 0,
+    // Left hip (-X)
+    -hw, 0, -hd,  -hw, 0, hd,  -rw, height, 0,
+    // Right hip (+X)
+    hw, 0, hd,  hw, 0, -hd,  rw, height, 0,
+    // Bottom cap
+    -hw, 0, -hd,  hw, 0, -hd,  hw, 0, hd,
+    -hw, 0, -hd,  hw, 0, hd,  -hw, 0, hd,
+  ]);
+  const uvs = new Float32Array([
+    0, 0, 1, 0, 0.85, 1,
+    0, 0, 0.85, 1, 0.15, 1,
+    0, 0, 1, 0, 0.85, 1,
+    0, 0, 0.85, 1, 0.15, 1,
+    0, 0, 1, 0, 0.5, 1,
+    0, 0, 1, 0, 0.5, 1,
+    0, 0, 1, 0, 1, 1,
+    0, 0, 1, 1, 0, 1,
+  ]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Creates curved arched barrel-vault roof for the iconic red Multipurpose Dome */
+function createBarrelRoof(
+  length: number,
+  width: number,
+  archHeight: number,
+  thickness: number,
+  material: THREE.Material,
+): THREE.Mesh {
+  const halfW = width / 2;
+  const segs = 22;
+  const shape = new THREE.Shape();
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const angle = Math.PI * (1 - t);
+    const x = Math.cos(angle) * halfW;
+    const y = Math.sin(angle) * archHeight;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  for (let i = segs; i >= 0; i--) {
+    const t = i / segs;
+    const angle = Math.PI * (1 - t);
+    const x = Math.cos(angle) * (halfW - thickness * 0.65);
+    const y = Math.sin(angle) * (archHeight - thickness);
+    shape.lineTo(x, y);
+  }
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: length,
+    bevelEnabled: false,
+    curveSegments: 16,
+  });
+  geo.translate(0, 0, -length / 2);
+  geo.rotateY(Math.PI / 2);
+
+  // Project UVs cleanly over length x width
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const pz = pos.getZ(i);
+    uv.setXY(i, (px + length / 2) / length, (pz + halfW) / width);
+  }
+  uv.needsUpdate = true;
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Creates a low-poly multi-part cute car */
+function createLowPolyCar(color: number, headlightMat: THREE.MeshStandardMaterial, taillightMat: THREE.MeshStandardMaterial): THREE.Group {
+  const car = new THREE.Group();
+  const bodyMat = makeLowPoly(color, 0.42, 0.28);
+  const cabinMat = makeLowPoly(0xf8fafc, 0.45, 0.12);
+  const glassMat = makeStandard(0x1e3a5f, 0.18, 0.65);
+  const wheelMat = makeLowPoly(0x1e293b, 0.85, 0.1);
+
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.56, 3.0), bodyMat);
+  lower.position.y = 0.5;
+  lower.castShadow = true;
+  car.add(lower);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.5, 1.55), cabinMat);
+  cabin.position.set(0, 1.0, -0.1);
+  cabin.castShadow = true;
+  car.add(cabin);
+
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.34, 1.4), glassMat);
+  windshield.position.set(0, 1.01, -0.1);
+  car.add(windshield);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelPositions: [number, number, number][] = [
+    [-0.78, 0.28, 0.92],
+    [0.78, 0.28, 0.92],
+    [-0.78, 0.28, -0.92],
+    [0.78, 0.28, -0.92],
+  ];
+  wheelPositions.forEach(([wx, wy, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.position.set(wx, wy, wz);
+    car.add(w);
+  });
+
+  // Headlights (+Z front)
+  const hlGeo = new THREE.BoxGeometry(0.32, 0.16, 0.08);
+  [-0.48, 0.48].forEach((hx) => {
+    const hl = new THREE.Mesh(hlGeo, headlightMat);
+    hl.position.set(hx, 0.55, 1.51);
+    car.add(hl);
+    const tl = new THREE.Mesh(hlGeo, taillightMat);
+    tl.position.set(hx, 0.55, -1.51);
+    car.add(tl);
+  });
+
+  return car;
+}
+
+export function buildCampusScene(
+  textures: CampusTextureSet,
+  isSoftwareGl: boolean,
+): CampusSceneHandle {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbce4ff);
+  scene.fog = new THREE.FogExp2(0xc8e8ff, 0.0028);
+
+  const disposables: { dispose: () => void }[] = [];
+  const track = <T extends { dispose: () => void }>(item: T): T => {
+    disposables.push(item);
+    return item;
+  };
+
+  const pickables: PickableEntry[] = [];
+  const locationGroups = new Map<string, THREE.Group>();
+  const registerLocation = (id: string, group: THREE.Group, proxyBox?: THREE.Mesh) => {
+    group.userData.locationId = id;
+    locationGroups.set(id, group);
+    scene.add(group);
+    if (proxyBox) {
+      proxyBox.userData.locationId = id;
+      pickables.push({ locationId: id, mesh: proxyBox });
+    } else {
+      group.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          child.userData.locationId = id;
+          pickables.push({ locationId: id, mesh: child });
+        }
+      });
+    }
+  };
+
+  // Shared materials
+  const matCreamWall = track(makeStandard(0xf6f0e2, 0.85, 0.02));
+  const matWhiteWall = track(makeStandard(0xfafaf9, 0.82, 0.02));
+  const matCanteenWall = track(makeStandard(0x7cc6d6, 0.78, 0.05));
+  const matTerracottaBand = track(makeStandard(0xc85d44, 0.72, 0.05));
+  const matCoralBand = track(makeStandard(0xd64f45, 0.72, 0.05));
+  const matSteelWhite = track(makeStandard(0xe2e8f0, 0.42, 0.55));
+  const matConcrete = track(makeStandard(0xdad5ca, 0.9, 0.02));
+  const matSidewalk = track(makeStandard(0xcfd4d8, 0.88, 0.02));
+  const matWarmWood = track(makeStandard(0x8d5a3b, 0.82, 0.03));
+  const matDarkTrim = track(makeStandard(0x334155, 0.55, 0.35));
+  const matTeal = track(makeStandard(0x0f766e, 0.58, 0.12));
+  const matGold = track(makeStandard(0xf59e0b, 0.35, 0.65));
+
+  // Emissive night materials
+  const matWindow = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x3b6a8c,
+      roughness: 0.18,
+      metalness: 0.45,
+      emissive: new THREE.Color(0xffd27a),
+      emissiveIntensity: 0,
+    }),
+  );
+  const matWindowWarm = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x476b7c,
+      roughness: 0.22,
+      metalness: 0.4,
+      emissive: new THREE.Color(0xffc966),
+      emissiveIntensity: 0,
+    }),
+  );
+  const matLampBulb = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.2,
+      metalness: 0.1,
+      emissive: new THREE.Color(0xffe099),
+      emissiveIntensity: 0.1,
+    }),
+  );
+  const matDomeLight = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfff8e1,
+      roughness: 0.2,
+      emissive: new THREE.Color(0xffe8a3),
+      emissiveIntensity: 0.15,
+    }),
+  );
+  const matCarHeadlight = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.2,
+      emissive: new THREE.Color(0xfff5cc),
+      emissiveIntensity: 0.1,
+    }),
+  );
+  const matCarTaillight = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      roughness: 0.3,
+      emissive: new THREE.Color(0xff2a2a),
+      emissiveIntensity: 0.25,
+    }),
+  );
+
+  // Textured roof & ground materials
+  const matRoofRed = track(makeStandard(0xffffff, 0.62, 0.12, { map: textures.roofRed }));
+  const matRoofTerracotta = track(
+    makeStandard(0xffffff, 0.66, 0.08, { map: textures.roofTerracotta }),
+  );
+  const matRoofDome = track(
+    makeStandard(0xffffff, 0.5, 0.28, { map: textures.roofDomeRed }),
+  );
+  const matRoofDarkMetal = track(
+    makeStandard(0xffffff, 0.56, 0.38, { map: textures.roofDarkMetal }),
+  );
+  const matRoofYellow = track(
+    makeStandard(0xffffff, 0.58, 0.18, { map: textures.roofYellow }),
+  );
+  const matRoofGrey = track(makeStandard(0x7c8791, 0.65, 0.25));
+  const matContactShadow = track(
+    new THREE.MeshBasicMaterial({
+      map: textures.contactShadow,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.5,
+    }),
+  );
+
+  // --- LIGHTING RIG ---
+  const hemiLight = new THREE.HemisphereLight(0xaee0ff, 0x7cb063, 0.95);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff3d4, 2.0);
+  sunLight.position.set(42, 68, 38);
+  sunLight.castShadow = !isSoftwareGl;
+  if (!isSoftwareGl) {
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 220;
+    sunLight.shadow.camera.left = -82;
+    sunLight.shadow.camera.right = 82;
+    sunLight.shadow.camera.top = 70;
+    sunLight.shadow.camera.bottom = -70;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
+  }
+  scene.add(sunLight);
+
+  const fillLight = new THREE.DirectionalLight(0x9bc8ff, 0.5);
+  fillLight.position.set(-48, 32, -32);
+  scene.add(fillLight);
+
+  // Visible Sun & Moon spheres high in sky
+  const sunOrb = new THREE.Mesh(
+    track(new THREE.SphereGeometry(4.2, 16, 12)),
+    track(new THREE.MeshBasicMaterial({ color: 0xffe48a, fog: false })),
+  );
+  scene.add(sunOrb);
+
+  const moonOrb = new THREE.Mesh(
+    track(new THREE.SphereGeometry(3.2, 16, 12)),
+    track(new THREE.MeshBasicMaterial({ color: 0xe2ecff, fog: false })),
+  );
+  scene.add(moonOrb);
+
+  // Night Starfield
+  const starCount = 260;
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI * 0.42;
+    const r = 185 + Math.random() * 40;
+    starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+    starPos[i * 3 + 1] = Math.cos(phi) * r + 25;
+    starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+  }
+  const starGeo = track(new THREE.BufferGeometry());
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const starMat = track(
+    new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 1.5,
+      transparent: true,
+      opacity: 0,
+      fog: false,
+      depthWrite: false,
+    }),
+  );
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  // Dynamic night point lights (kept minimal & balanced for speed)
+  const nightPointLights: { light: THREE.PointLight; maxIntensity: number }[] = [];
+  const addNightLight = (x: number, y: number, z: number, color: number, maxIntensity: number, distance: number) => {
+    const pl = new THREE.PointLight(color, 0, distance, 1.45);
+    pl.position.set(x, y, z);
+    scene.add(pl);
+    nightPointLights.push({ light: pl, maxIntensity });
+  };
+
+  // --- WIDE CONTINUOUS TERRAIN (No floating void!) ---
+  const terrainGeo = track(new THREE.PlaneGeometry(460, 460));
+  terrainGeo.rotateX(-Math.PI / 2);
+  const terrainMat = track(makeStandard(0xffffff, 0.96, 0.0, { map: textures.grassGround }));
+  const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+  terrain.receiveShadow = true;
+  scene.add(terrain);
+
+  // Campus main concrete courtyard pads (offset on Y to avoid Z-fighting)
+  const addGroundPad = (w: number, d: number, x: number, z: number, rotY: number, color: number, y = 0.04) => {
+    const m = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w, 0.08, d)),
+      track(makeStandard(color, 0.92, 0.01)),
+    );
+    m.position.set(x, y, z);
+    m.rotation.y = rotY;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  };
+
+  // School campus grounds base (slightly warmer concrete/lawn courtyard)
+  addGroundPad(80, 74, -8, -4.0, CAMPUS_AXIS_TILT, 0xd8d3c6, 0.02);
+  // Sandy/paved yard near Canteen and upper west side
+  addGroundPad(28, 22, -34, -24, CAMPUS_AXIS_TILT, 0xe2dac6, 0.045);
+
+  const eastRoadAngle = Math.atan2(eastRoadCenterX(40) - eastRoadCenterX(-40), 80); // ~ -0.105 rad
+
+  // --- INTERNAL CAMPUS CONCRETE ROAD NETWORK (Light concrete road in front of EVERY building!) ---
+  const matInternalRoad = track(makeStandard(0xd6d2c9, 0.88, 0.02));
+  const matRoadDash = track(makeStandard(0xf1f5f9, 0.8, 0.0));
+  const matCurb = track(makeStandard(0xb4afa4, 0.86, 0.02));
+  const addCampusRoad = (x: number, z: number, len: number, width: number, rotY = 0) => {
+    const rg = new THREE.Group();
+    rg.position.set(x, 0.08, z);
+    rg.rotation.y = rotY;
+    const curb = new THREE.Mesh(track(new THREE.BoxGeometry(len + 0.35, 0.09, width + 0.5)), matCurb);
+    curb.receiveShadow = true;
+    rg.add(curb);
+    const concrete = new THREE.Mesh(track(new THREE.BoxGeometry(len, 0.11, width)), matInternalRoad);
+    concrete.position.y = 0.02;
+    concrete.receiveShadow = true;
+    rg.add(concrete);
+    const dashCount = Math.max(2, Math.floor(len / 4.2));
+    for (let i = 0; i < dashCount; i++) {
+      const dx = ((i + 0.5) / dashCount - 0.5) * (len - 2.0);
+      const dash = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.02, 0.15)), matRoadDash);
+      dash.position.set(dx, 0.085, 0);
+      rg.add(dash);
+    }
+    scene.add(rg);
+  };
+
+  // 1) North Concrete Road — directly in front of Building 1, Connector Wing, Discipline Office & Canteen
+  addCampusRoad(3.2, -27.2, 51.0, 3.6, SOUTH_EDGE_TILT * 0.6);
+  // Short west spur directly along the front edge of the Outdoor Canteen
+  addCampusRoad(-33.0, -23.6, 23.0, 3.4, SOUTH_EDGE_TILT);
+  // 2) West Concrete Road — directly in front of Building 3 (between Building 3 and Ruamjai/Stands row!)
+  addCampusRoad(-21.2, -2.5, 49.0, 3.5, Math.PI / 2);
+  // 3) South Concrete Road — clearly separating Building 2 from the Multipurpose Dome!
+  addCampusRoad(-2.5, 22.2, 53.0, 4.2, SOUTH_EDGE_TILT);
+  // 4) East Concrete Road — connecting Entrance Gate past Field & Dome straight to Building 2 & Exit Gate
+  addCampusRoad(23.5, -1.8, 52.0, 3.5, Math.PI / 2 + eastRoadAngle);
+  // Smooth concrete connector pads at the 4 corners & Exit Gate spur
+  addGroundPad(6.5, 6.5, -21.2, -26.0, 0, 0xd6d2c9, 0.095);
+  addGroundPad(6.5, 6.5, -21.2, 22.4, 0, 0xd6d2c9, 0.095);
+  addGroundPad(6.5, 6.5, 22.2, 22.2, 0, 0xd6d2c9, 0.095);
+  addGroundPad(6.2, 7.6, 22.5, 25.4, eastRoadAngle, 0xd6d2c9, 0.095);
+  addGroundPad(9.0, 6.2, 25.6, -29.2, eastRoadAngle, 0xd6d2c9, 0.095);
+  // Subtle pedestrian concrete apron directly under Ruamjai & 4 Cheering Stands
+  addGroundPad(4.4, 28.5, -16.0, -11.6, 0, 0xd1cbc0, 0.06);
+
+  // --- OPEN CONCRETE PARKING LOT (Between Outdoor Canteen, Building 3 & behind Ruamjai/stands!) ---
+  {
+    const px = -32.6;
+    const pz = -20.2;
+    const pw = 21.6;
+    const pd = 10.6;
+    const lot = addGroundPad(pw, pd, px, pz, SOUTH_EDGE_TILT, 0xd4d0c7, 0.085);
+    lot.receiveShadow = true;
+
+    // White parking stall lines along north edge (facing Outdoor Canteen)
+    const lineMat = track(makeStandard(0xf8fafc, 0.85, 0.0));
+    const lotGroup = new THREE.Group();
+    lotGroup.position.set(px, 0.135, pz);
+    lotGroup.rotation.y = SOUTH_EDGE_TILT;
+    for (let i = -4; i <= 4; i++) {
+      const lx = i * 2.3;
+      const line = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.02, 3.2)), lineMat);
+      line.position.set(lx, 0, -3.1);
+      lotGroup.add(line);
+    }
+    const backLine = new THREE.Mesh(track(new THREE.BoxGeometry(18.6, 0.02, 0.14)), lineMat);
+    backLine.position.set(0, 0, -4.7);
+    lotGroup.add(backLine);
+
+    // Subtle parked low-poly cars inside a few stalls (keeping the lot open & spacious!)
+    const parkedSpecs: [number, number, number][] = [
+      [-5.75, -3.1, 0xf8fafc],
+      [-1.15, -3.1, 0x94a3b8],
+      [5.75, -3.1, 0xef4444],
+    ];
+    parkedSpecs.forEach(([cx, cz, color]) => {
+      const pc = createLowPolyCar(color, matCarHeadlight, matCarTaillight);
+      pc.position.set(cx, 0.01, cz);
+      pc.scale.setScalar(0.84);
+      lotGroup.add(pc);
+    });
+    scene.add(lotGroup);
+  }
+
+  const addContactShadow = (parent: THREE.Object3D, w: number, d: number, y = 0.09) => {
+    const plane = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(w, d)),
+      matContactShadow,
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = y;
+    parent.add(plane);
+  };
+
+  // --- HELPER: Street Lamp Post ---
+  const streetLampPositions: [number, number][] = [];
+  const createStreetLamp = (x: number, z: number, height = 5.4, addLight = false) => {
+    const lamp = new THREE.Group();
+    lamp.position.set(x, 0, z);
+    const pole = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.11, 0.16, height, 6)),
+      matDarkTrim,
+    );
+    pole.position.y = height / 2;
+    pole.castShadow = true;
+    lamp.add(pole);
+
+    const arm = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.95, 0.12, 0.12)),
+      matDarkTrim,
+    );
+    arm.position.set(-0.35, height - 0.15, 0);
+    lamp.add(arm);
+
+    const globe = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.32, 8, 6)),
+      matLampBulb,
+    );
+    globe.position.set(-0.78, height - 0.35, 0);
+    lamp.add(globe);
+
+    scene.add(lamp);
+    streetLampPositions.push([x, z]);
+    if (addLight) {
+      addNightLight(x - 0.6, height - 0.6, z, 0xffd584, 38, 22);
+    }
+  };
+
+  // --- PUBLIC ROADS (East Vertical Road + South Horizontal Road) ---
+  const roadMat = track(makeStandard(0xffffff, 0.88, 0.03, { map: textures.asphaltRoad }));
+  const roadSouthMat = track(
+    makeStandard(0xffffff, 0.88, 0.03, {
+      map: textures.asphaltRoad.clone(),
+    }),
+  );
+  roadSouthMat.map!.needsUpdate = true;
+
+  // East vertical road (from z=-65 to z=+65 matching aerial gentle angle)
+  const eastRoadLen = 130;
+  const eastRoadMidX = eastRoadCenterX(0);
+  const eastRoadGroup = new THREE.Group();
+  eastRoadGroup.position.set(eastRoadMidX, 0.08, 0);
+  eastRoadGroup.rotation.y = eastRoadAngle;
+
+  const eastSidewalk = new THREE.Mesh(
+    track(new THREE.BoxGeometry(9.6, 0.14, eastRoadLen)),
+    matSidewalk,
+  );
+  eastSidewalk.receiveShadow = true;
+  eastRoadGroup.add(eastSidewalk);
+
+  const eastAsphalt = new THREE.Mesh(
+    track(new THREE.BoxGeometry(6.8, 0.17, eastRoadLen)),
+    roadMat,
+  );
+  eastAsphalt.position.y = 0.02;
+  eastAsphalt.receiveShadow = true;
+  eastRoadGroup.add(eastAsphalt);
+  scene.add(eastRoadGroup);
+
+  // South horizontal road (running along bottom edge of campus)
+  const southRoadLen = 190;
+  const southRoadAngle = Math.atan2(southRoadCenterZ(40) - southRoadCenterZ(-40), 80); // subtle slope
+  const southRoadGroup = new THREE.Group();
+  southRoadGroup.position.set(0, 0.09, southRoadCenterZ(0));
+  southRoadGroup.rotation.y = -southRoadAngle;
+
+  const southSidewalk = new THREE.Mesh(
+    track(new THREE.BoxGeometry(southRoadLen, 0.14, 10.6)),
+    matSidewalk,
+  );
+  southSidewalk.receiveShadow = true;
+  southRoadGroup.add(southSidewalk);
+
+  const southAsphaltProper = new THREE.Mesh(
+    track(new THREE.BoxGeometry(7.6, 0.18, southRoadLen)),
+    roadSouthMat,
+  );
+  southAsphaltProper.rotation.y = Math.PI / 2;
+  southAsphaltProper.position.y = 0.02;
+  southAsphaltProper.receiveShadow = true;
+  southRoadGroup.add(southAsphaltProper);
+  scene.add(southRoadGroup);
+
+  // Smooth intersection patch covering the East/South T-junction
+  const junctionPatch = new THREE.Mesh(
+    track(new THREE.BoxGeometry(8.8, 0.19, 8.8)),
+    track(makeStandard(0x535a63, 0.88, 0.03)),
+  );
+  junctionPatch.position.set(eastRoadCenterX(37.2), 0.11, southRoadCenterZ(26.5));
+  junctionPatch.receiveShadow = true;
+  scene.add(junctionPatch);
+
+  // White crosswalk stripes near Entrance Gate and Exit Gate
+  const drawCrosswalk = (x: number, z: number, rotY: number) => {
+    const cw = new THREE.Group();
+    cw.position.set(x, 0.21, z);
+    cw.rotation.y = rotY;
+    const stripeMat = track(makeStandard(0xf8fafc, 0.8, 0));
+    for (let i = -2; i <= 2; i++) {
+      const s = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 0.02, 2.2)), stripeMat);
+      s.position.x = i * 1.1;
+      cw.add(s);
+    }
+    scene.add(cw);
+  };
+  drawCrosswalk(eastRoadCenterX(-31.8), -31.8, eastRoadAngle);
+  drawCrosswalk(eastRoadCenterX(27.5), 27.5, eastRoadAngle);
+
+  // Narrow residential lane on the far right (east side across public road)
+  const sideLane = new THREE.Mesh(
+    track(new THREE.BoxGeometry(2.8, 0.09, 120)),
+    track(makeStandard(0xa8a29e, 0.92, 0.02)),
+  );
+  sideLane.position.set(eastRoadCenterX(0) + 10.6, 0.05, 0);
+  sideLane.rotation.y = eastRoadAngle;
+  sideLane.receiveShadow = true;
+  scene.add(sideLane);
+
+  // Streetlamps along East public road & South road
+  [-38, -22, -6, 10, 26].forEach((z, idx) => {
+    createStreetLamp(eastRoadCenterX(z) - 4.0, z, 5.8, idx % 2 === 0);
+  });
+  [-28, -8, 12].forEach((x, idx) => {
+    createStreetLamp(x, southRoadCenterZ(x) - 4.6, 5.6, idx === 1);
+  });
+
+  // --- SCHOOL PERIMETER FENCE WALL (Surrounding ALL 4 sides of the campus!) ---
+  const wallMat = track(makeStandard(0xf1efe9, 0.88, 0.01));
+  const wallCapMat = track(makeStandard(0xcbd5e1, 0.78, 0.05));
+  const fenceIronMat = track(makeStandard(0x334155, 0.55, 0.45));
+  const addFenceWall = (len: number, x: number, z: number, rotY: number) => {
+    const fg = new THREE.Group();
+    fg.position.set(x, 0, z);
+    fg.rotation.y = rotY;
+    // Lower masonry wall
+    const base = new THREE.Mesh(track(new THREE.BoxGeometry(len, 1.25, 0.42)), wallMat);
+    base.position.y = 0.63;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    fg.add(base);
+    // Stone coping cap
+    const cap = new THREE.Mesh(track(new THREE.BoxGeometry(len + 0.14, 0.16, 0.56)), wallCapMat);
+    cap.position.y = 1.32;
+    fg.add(cap);
+    // Iron railing top bar
+    const topRail = new THREE.Mesh(track(new THREE.BoxGeometry(len, 0.08, 0.1)), fenceIronMat);
+    topRail.position.y = 2.02;
+    fg.add(topRail);
+    const midRail = new THREE.Mesh(track(new THREE.BoxGeometry(len, 0.06, 0.08)), fenceIronMat);
+    midRail.position.y = 1.68;
+    fg.add(midRail);
+    // Spaced concrete fence pillars (every ~6.5 units)
+    const pillarCount = Math.max(2, Math.round(len / 6.5) + 1);
+    for (let i = 0; i < pillarCount; i++) {
+      const px = ((i / (pillarCount - 1)) - 0.5) * len;
+      const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(0.62, 2.25, 0.62)), wallMat);
+      pillar.position.set(px, 1.13, 0);
+      pillar.castShadow = true;
+      fg.add(pillar);
+      const pCap = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.18, 0.76)), wallCapMat);
+      pCap.position.set(px, 2.3, 0);
+      fg.add(pCap);
+    }
+    scene.add(fg);
+  };
+  // North perimeter wall (behind Canteen, Connector Wing, Building 1 & Discipline Office)
+  addFenceWall(83.0, -11.8, -42.5, SOUTH_EDGE_TILT);
+  // South perimeter wall (behind Building 2 & yellow wings)
+  addFenceWall(75.0, -16.0, 33.8, SOUTH_EDGE_TILT);
+  // West perimeter wall (behind yellow buildings, auxiliary sheds & Canteen)
+  addFenceWall(76.6, -53.4, -6.1, Math.PI / 2);
+  // East perimeter wall: North corner stub -> gap for Entrance Gate -> main middle wall -> gap for Exit Gate -> South corner stub
+  addFenceWall(4.2, eastRoadCenterX(-38.6) - 4.8, -38.6, Math.PI / 2 + eastRoadAngle);
+  addFenceWall(50.8, eastRoadCenterX(-1.6) - 4.8, -1.6, Math.PI / 2 + eastRoadAngle);
+  addFenceWall(4.2, eastRoadCenterX(33.4) - 4.8, 33.4, Math.PI / 2 + eastRoadAngle);
+
+  // --- 1. FOOTBALL FIELD (Center of School!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(4.4, 0, -10.8);
+    g.rotation.y = SOUTH_EDGE_TILT * 0.4;
+
+    const fieldW = 32.8;
+    const fieldD = 26.8;
+    const turfGeo = track(new THREE.BoxGeometry(fieldW, 0.18, fieldD));
+    const turfMat = track(
+      makeStandard(0xffffff, 0.94, 0.0, {
+        map: textures.footballField,
+      }),
+    );
+    const turf = new THREE.Mesh(turfGeo, turfMat);
+    turf.position.y = 0.11;
+    turf.receiveShadow = true;
+    g.add(turf);
+
+    // Subtle raised turf border curb
+    const curbMat = track(makeStandard(0xe2e8f0, 0.85, 0.02));
+    const curbN = new THREE.Mesh(track(new THREE.BoxGeometry(fieldW + 0.5, 0.24, 0.3)), curbMat);
+    curbN.position.set(0, 0.12, -fieldD / 2);
+    g.add(curbN);
+    const curbS = curbN.clone();
+    curbS.position.z = fieldD / 2;
+    g.add(curbS);
+
+    // Football Goals (North & South ends matching aerial photo!)
+    const netMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.36,
+        side: THREE.DoubleSide,
+        wireframe: true,
+      }),
+    );
+    const createGoal = (zPos: number, faceSign: 1 | -1) => {
+      const goal = new THREE.Group();
+      goal.position.set(0, 0.2, zPos);
+      const gw = 6.2;
+      const gh = 2.3;
+      const gd = 1.6;
+      const postGeo = track(new THREE.CylinderGeometry(0.11, 0.11, gh, 8));
+      const postL = new THREE.Mesh(postGeo, matSteelWhite);
+      postL.position.set(-gw / 2, gh / 2, 0);
+      postL.castShadow = true;
+      goal.add(postL);
+      const postR = postL.clone();
+      postR.position.x = gw / 2;
+      goal.add(postR);
+
+      const crossbar = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.11, 0.11, gw + 0.22, 8)),
+        matSteelWhite,
+      );
+      crossbar.rotation.z = Math.PI / 2;
+      crossbar.position.set(0, gh, 0);
+      crossbar.castShadow = true;
+      goal.add(crossbar);
+
+      // Net enclosure
+      const netBack = new THREE.Mesh(track(new THREE.PlaneGeometry(gw, gh, 8, 4)), netMat);
+      netBack.position.set(0, gh / 2, faceSign * gd);
+      goal.add(netBack);
+      const netTop = new THREE.Mesh(track(new THREE.PlaneGeometry(gw, gd, 8, 2)), netMat);
+      netTop.rotation.x = Math.PI / 2;
+      netTop.position.set(0, gh, faceSign * (gd / 2));
+      goal.add(netTop);
+      const netSideL = new THREE.Mesh(track(new THREE.PlaneGeometry(gd, gh, 2, 4)), netMat);
+      netSideL.rotation.y = Math.PI / 2;
+      netSideL.position.set(-gw / 2, gh / 2, faceSign * (gd / 2));
+      goal.add(netSideL);
+      const netSideR = netSideL.clone();
+      netSideR.position.x = gw / 2;
+      goal.add(netSideR);
+
+      return goal;
+    };
+    g.add(createGoal(-fieldD / 2 + 2.0, -1));
+    g.add(createGoal(fieldD / 2 - 2.0, 1));
+
+    // Cute tiny soccer ball resting near center spot
+    const ball = new THREE.Mesh(
+      track(new THREE.IcosahedronGeometry(0.32, 0)),
+      track(makeLowPoly(0xf8fafc, 0.5, 0.05)),
+    );
+    ball.position.set(0.8, 0.5, 0.6);
+    ball.castShadow = true;
+    g.add(ball);
+
+    // 4 Corner subtle Stadium Floodlight Masts
+    const mastCorners: [number, number][] = [
+      [-fieldW / 2 - 1.0, -fieldD / 2 + 1.0],
+      [fieldW / 2 + 1.0, -fieldD / 2 + 1.0],
+      [-fieldW / 2 - 1.0, fieldD / 2 - 1.0],
+      [fieldW / 2 + 1.0, fieldD / 2 - 1.0],
+    ];
+    mastCorners.forEach(([mx, mz]) => {
+      const mast = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.14, 0.22, 8.2, 6)),
+        matSteelWhite,
+      );
+      mast.position.set(mx, 4.1, mz);
+      mast.castShadow = true;
+      g.add(mast);
+      const head = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.65, 0.4)), matLampBulb);
+      head.position.set(mx, 8.2, mz);
+      head.lookAt(0, 0, 0);
+      g.add(head);
+    });
+    // Soft night floodlight covering football field
+    addNightLight(4.0, 11, -9.8, 0xfff0cc, 75, 48);
+
+    registerLocation('football', g, turf);
+  }
+
+  // --- 2. BUILDING 1 (Top center, above North Road & football field — Flagpole moved inside Dome!) ---
+  let flagMesh: THREE.Mesh | null = null;
+  let flagBasePos: Float32Array | null = null;
+  {
+    const g = new THREE.Group();
+    g.position.set(4.2, 0, -34.2);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const w = 30.0;
+    const d = 7.4;
+    const h = 7.2;
+    addContactShadow(g, w + 4, d + 4);
+
+    // Main 3-story white concrete body
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matWhiteWall);
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // Roof (modern dark grey-silver low hipped roof matching photo)
+    const roof = createHippedRoof(w + 1.4, 2.3, d + 1.5, 2.0, matRoofDarkMetal);
+    roof.position.y = h;
+    g.add(roof);
+
+    // 3 horizontal floor balcony bands facing South (+Z) — authentic White & Pastel Pink trim matching Photos 1 & 2!
+    const matPinkTrim = track(makeStandard(0xe6a6ba, 0.72, 0.04));
+    for (let f = 0; f < 3; f++) {
+      const band = new THREE.Mesh(
+        track(new THREE.BoxGeometry(w + 0.35, 0.6, 0.88)),
+        matPinkTrim,
+      );
+      band.position.set(0, f * 2.25 + 1.9, d / 2 + 0.25);
+      band.castShadow = true;
+      g.add(band);
+
+      // Glowing classroom windows across each floor
+      for (let i = -5; i <= 5; i++) {
+        const win = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 1.15, 0.14)), matWindow);
+        win.position.set(i * 2.45, f * 2.25 + 1.1, d / 2 + 0.06);
+        g.add(win);
+        const winBack = win.clone();
+        winBack.position.z = -d / 2 - 0.06;
+        g.add(winBack);
+      }
+    }
+
+    // Vertical structural facade fins
+    for (let i = -6; i <= 6; i++) {
+      const fin = new THREE.Mesh(track(new THREE.BoxGeometry(0.38, h, 0.72)), matWhiteWall);
+      fin.position.set(i * 2.45, h / 2, d / 2 + 0.2);
+      g.add(fin);
+    }
+
+    // Central ground entrance portico facing North Internal Road
+    const portico = new THREE.Mesh(track(new THREE.BoxGeometry(5.6, 2.5, 1.8)), matTeal);
+    portico.position.set(0, 1.25, d / 2 + 0.9);
+    portico.castShadow = true;
+    g.add(portico);
+
+    // Cute Thai wooden Sala resting beside the front portico (clear of North Road!)
+    const sala = new THREE.Group();
+    sala.position.set(8.2, 0, d / 2 + 1.8);
+    const salaBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.9, 0.32, 2.4)), matConcrete);
+    salaBase.position.y = 0.16;
+    sala.add(salaBase);
+    [[-1.05, -0.85], [1.05, -0.85], [-1.05, 0.85], [1.05, 0.85]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.1, 2.1, 6)), matWarmWood);
+      p.position.set(px, 1.35, pz);
+      p.castShadow = true;
+      sala.add(p);
+    });
+    const salaRoof = createHippedRoof(3.6, 1.3, 3.1, 0.8, matRoofTerracotta);
+    salaRoof.position.y = 2.35;
+    sala.add(salaRoof);
+    g.add(sala);
+
+    addNightLight(4.2, 6, -28.0, 0xffd27a, 34, 24);
+    registerLocation('building1', g);
+  }
+
+  // --- 3. DISCIPLINE OFFICE / ห้องปกครอง (Upper right between Building 1 & Entrance, north of North Road!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(21.6, 0, -32.2);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const w = 10.6;
+    const d = 5.0;
+    const h = 3.2;
+    addContactShadow(g, w + 3, d + 3);
+
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    body.position.y = h / 2 + 0.15;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    const basePlinth = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.8, 0.35, d + 1.4)), matConcrete);
+    basePlinth.position.set(0, 0.17, 0.35);
+    g.add(basePlinth);
+
+    // Rich reddish-brown hipped roof (distinctive match with aerial photo!)
+    const roof = createHippedRoof(w + 1.8, 2.2, d + 2.0, 1.8, matRoofTerracotta);
+    roof.position.y = h + 0.1;
+    g.add(roof);
+
+    // Front porch columns
+    for (let i = -2; i <= 2; i++) {
+      const col = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, h - 0.1, 0.28)), matWhiteWall);
+      col.position.set(i * 2.5, h / 2 + 0.15, d / 2 + 0.65);
+      col.castShadow = true;
+      g.add(col);
+    }
+
+    // Warm door & glowing windows
+    const door = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 2.2, 0.14)), matWarmWood);
+    door.position.set(0, 1.25, d / 2 + 0.05);
+    g.add(door);
+
+    [-3.4, -1.9, 1.9, 3.4].forEach((wx) => {
+      const win = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 1.2, 0.14)), matWindowWarm);
+      win.position.set(wx, 1.75, d / 2 + 0.05);
+      g.add(win);
+    });
+
+    // Cute hedge planters in front
+    [-3.8, 3.8].forEach((px) => {
+      const planter = new THREE.Mesh(
+        track(new THREE.BoxGeometry(2.2, 0.6, 0.8)),
+        track(makeLowPoly(0x47a047, 0.9, 0.0)),
+      );
+      planter.position.set(px, 0.3, d / 2 + 1.4);
+      g.add(planter);
+    });
+
+    registerLocation('discipline', g);
+  }
+
+  // --- 4. CANTEEN (Flush directly beside Building 1's 2-story Connector Wing!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-33.2, 0, -35.87);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const w = 24.0;
+    const d = 9.6;
+    const canteenH = 2.7; // Ground floor: โรงอาหารภายใน
+    const upperH = 3.0; // 2nd floor: ห้องดนตรีและห้องการงาน
+    const totalWallH = canteenH + upperH;
+    addContactShadow(g, w + 4, d + 4);
+
+    // Ground Floor: Indoor Canteen (โรงอาหารภายใน) — open breezy cyan pillars & dining tables inside
+    const floorPad = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.2, d)), matConcrete);
+    floorPad.position.y = 0.1;
+    floorPad.receiveShadow = true;
+    g.add(floorPad);
+
+    const canteenBack = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w - 0.6, canteenH, d - 2.4)),
+      matCanteenWall,
+    );
+    canteenBack.position.set(0, canteenH / 2, -0.8);
+    canteenBack.castShadow = true;
+    canteenBack.receiveShadow = true;
+    g.add(canteenBack);
+
+    for (let i = -4; i <= 4; i++) {
+      const col = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.42, canteenH, 0.42)),
+        matCanteenWall,
+      );
+      col.position.set(i * 2.8, canteenH / 2, d / 2 - 0.45);
+      col.castShadow = true;
+      g.add(col);
+    }
+
+    const tableMat = track(makeLowPoly(0xfef3c7, 0.72, 0.04));
+    const benchMat = track(makeLowPoly(0x0284c7, 0.68, 0.05));
+    for (let i = -3; i <= 3; i++) {
+      const table = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.14, 0.85)), tableMat);
+      table.position.set(i * 2.9, 0.78, d / 2 - 1.15);
+      g.add(table);
+      const benchF = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.12, 0.32)), benchMat);
+      benchF.position.set(i * 2.9, 0.46, d / 2 - 0.55);
+      g.add(benchF);
+      const benchB = benchF.clone();
+      benchB.position.z = d / 2 - 1.75;
+      g.add(benchB);
+    }
+
+    [-6.5, 0, 6.5].forEach((lx) => {
+      const cl = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.14, 0.45)), matDomeLight);
+      cl.position.set(lx, canteenH - 0.12, d / 2 - 1.2);
+      g.add(cl);
+    });
+
+    const floorSlab = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w + 0.8, 0.34, d + 0.8)),
+      matSteelWhite,
+    );
+    floorSlab.position.y = canteenH + 0.12;
+    floorSlab.castShadow = true;
+    floorSlab.receiveShadow = true;
+    g.add(floorSlab);
+
+    // 2nd Floor: ห้องดนตรีและห้องการงาน (flush right into the Connector Wing on the East side!)
+    const upperBody = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w, upperH, d)),
+      matCreamWall,
+    );
+    upperBody.position.y = canteenH + 0.25 + upperH / 2;
+    upperBody.castShadow = true;
+    upperBody.receiveShadow = true;
+    g.add(upperBody);
+
+    const trimBand = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w + 0.25, 0.38, d + 0.25)),
+      matTeal,
+    );
+    trimBand.position.y = canteenH + 0.46;
+    g.add(trimBand);
+
+    for (let i = -3; i <= 3; i++) {
+      const winS = new THREE.Mesh(track(new THREE.BoxGeometry(2.35, 1.35, 0.16)), matWindowWarm);
+      winS.position.set(i * 3.05, canteenH + 1.85, d / 2 + 0.06);
+      g.add(winS);
+      const winN = winS.clone();
+      winN.position.z = -d / 2 - 0.06;
+      g.add(winN);
+    }
+
+    const signMat = track(
+      makeStandard(0xffffff, 0.45, 0.08, { map: textures.musicHomeEcSign }),
+    );
+    const signMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(7.2, 1.65)), signMat);
+    signMesh.position.set(5.8, canteenH + 1.95, d / 2 + 0.18);
+    g.add(signMesh);
+
+    const roof = createGableRoof(w + 1.4, 2.3, d + 1.6, matRoofDarkMetal, true);
+    roof.position.y = totalWallH + 0.25;
+    g.add(roof);
+
+    const vent = new THREE.Mesh(track(new THREE.BoxGeometry(w - 5, 0.65, 2.0)), matRoofGrey);
+    vent.position.y = totalWallH + 2.4;
+    g.add(vent);
+
+    // Green/teal porch canopy along indoor canteen front (matching Photo 3!)
+    const greenCanopy = new THREE.Mesh(
+      track(new THREE.BoxGeometry(w + 0.4, 0.24, 2.4)),
+      track(makeStandard(0x10b981, 0.55, 0.14)),
+    );
+    greenCanopy.position.set(0, 2.58, d / 2 + 1.1);
+    greenCanopy.rotation.x = 0.14;
+    greenCanopy.castShadow = true;
+    g.add(greenCanopy);
+
+    // --- PART 2: OUTDOOR CANTEEN / โรงอาหารด้านนอก (Bright blue-roofed pavilion attached flush right against Canteen front!) ---
+    const outCanteen = new THREE.Group();
+    outCanteen.position.set(-2.4, 0, d / 2 + 3.2);
+    const ocW = 16.2;
+    const ocD = 5.4;
+    const ocH = 2.65;
+
+    const ocFloor = new THREE.Mesh(track(new THREE.BoxGeometry(ocW, 0.2, ocD)), matConcrete);
+    ocFloor.position.y = 0.1;
+    ocFloor.receiveShadow = true;
+    outCanteen.add(ocFloor);
+
+    const matRoofBlue = track(makeStandard(0x2563eb, 0.52, 0.22));
+    const ocRoof = createGableRoof(ocW + 0.8, 1.38, ocD + 0.8, matRoofBlue, true);
+    ocRoof.position.y = ocH;
+    outCanteen.add(ocRoof);
+
+    for (let i = -3; i <= 3; i++) {
+      [-ocD / 2 + 0.45, ocD / 2 - 0.45].forEach((cz) => {
+        const col = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.11, 0.13, ocH, 6)),
+          matSteelWhite,
+        );
+        col.position.set(i * 2.45, ocH / 2, cz);
+        col.castShadow = true;
+        outCanteen.add(col);
+      });
+    }
+
+    for (let r = -1; r <= 1; r += 2) {
+      for (let i = -2; i <= 2; i++) {
+        const t = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.12, 0.78)), tableMat);
+        t.position.set(i * 2.7, 0.74, r * 1.2);
+        outCanteen.add(t);
+        const bf = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.1, 0.28)), benchMat);
+        bf.position.set(i * 2.7, 0.44, r * 1.2 + 0.52);
+        outCanteen.add(bf);
+        const bb = bf.clone();
+        bb.position.z = r * 1.2 - 0.52;
+        outCanteen.add(bb);
+      }
+    }
+
+    [-4.2, 0, 4.2].forEach((lx) => {
+      const ol = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.12, 0.32)), matDomeLight);
+      ol.position.set(lx, ocH - 0.1, 0);
+      outCanteen.add(ol);
+    });
+    g.add(outCanteen);
+
+    addNightLight(-33.0, 4.5, -26.5, 0xffd27a, 38, 28);
+    registerLocation('canteen', g);
+  }
+
+  // --- 4B. ATTACHED 2-STORY CONNECTOR WING (Flush between Building 1 & Canteen — looks like a real building beside Building 1!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-16.0, 0, -35.11);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const w = 10.6;
+    const d = 7.4;
+    const groundH = 2.75;
+    const upperH = 3.25;
+    const matPinkTrim = track(makeStandard(0xe6a6ba, 0.72, 0.04));
+    addContactShadow(g, w + 1.5, d + 2.5);
+
+    // Ground floor open pillared arcade (walk-through connecting Building 1 ground & Canteen ground directly!)
+    const pad = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.22, d)), matConcrete);
+    pad.position.y = 0.11;
+    pad.receiveShadow = true;
+    g.add(pad);
+
+    const backWall = new THREE.Mesh(track(new THREE.BoxGeometry(w, groundH, d - 3.0)), matWhiteWall);
+    backWall.position.set(0, groundH / 2, -1.5);
+    backWall.castShadow = true;
+    g.add(backWall);
+
+    [-4.2, -1.4, 1.4, 4.2].forEach((px) => {
+      const col = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, groundH, 0.45)), matWhiteWall);
+      col.position.set(px, groundH / 2, d / 2 - 0.35);
+      col.castShadow = true;
+      g.add(col);
+    });
+
+    // Continuous 2nd-floor concrete slab
+    const slab = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.3, 0.36, d + 0.6)), matPinkTrim);
+    slab.position.set(0, groundH + 0.12, 0.15);
+    slab.castShadow = true;
+    g.add(slab);
+
+    // Full-width enclosed 2nd-story building wing (Music & Home Economics directly beside Building 1!)
+    const upper = new THREE.Mesh(track(new THREE.BoxGeometry(w, upperH, d)), matWhiteWall);
+    upper.position.y = groundH + 0.25 + upperH / 2;
+    upper.castShadow = true;
+    upper.receiveShadow = true;
+    g.add(upper);
+
+    // Top pink fascia matching Building 1 seamlessly
+    const topBand = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.25, 0.5, d + 0.5)), matPinkTrim);
+    topBand.position.set(0, groundH + upperH + 0.15, 0.12);
+    g.add(topBand);
+
+    // Classroom windows along South & North walls
+    [-3.4, -1.1, 1.1, 3.4].forEach((wx) => {
+      const ws = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 1.35, 0.16)), matWindowWarm);
+      ws.position.set(wx, groundH + 1.85, d / 2 + 0.06);
+      g.add(ws);
+      const wn = ws.clone();
+      wn.position.z = -d / 2 - 0.06;
+      g.add(wn);
+    });
+
+    // Pitched roof spanning flush between Building 1 and Canteen!
+    const wingRoof = createGableRoof(w + 0.8, 2.0, d + 1.2, matRoofDarkMetal, true);
+    wingRoof.position.y = groundH + upperH + 0.35;
+    g.add(wingRoof);
+
+    // Night soffit lighting inside ground arcade
+    [-2.8, 2.8].forEach((lx) => {
+      const lightBar = new THREE.Mesh(track(new THREE.BoxGeometry(1.6, 0.12, 0.35)), matDomeLight);
+      lightBar.position.set(lx, groundH - 0.06, d / 2 - 1.2);
+      g.add(lightBar);
+    });
+    addNightLight(-16.0, 4.2, -31.0, 0xffe4a8, 28, 18);
+
+    registerLocation('skybridge', g);
+  }
+
+  // --- 5. BUILDING 3 (Long vertical RED-roofed building left of West Internal Road & Stands!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-29.4, 0, 1.5);
+    g.rotation.y = CAMPUS_AXIS_TILT;
+
+    const w = 9.2;
+    const d = 34.4;
+    const h = 6.8;
+    addContactShadow(g, w + 4, d + 4);
+
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // Tall vibrant RED gable roof oriented vertically along Z!
+    const roof = createGableRoof(w + 1.8, 3.0, d + 1.8, matRoofRed, false);
+    roof.position.y = h;
+    g.add(roof);
+
+    // White ridge beam accent
+    const ridge = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, 0.35, d + 1.9)), matWhiteWall);
+    ridge.position.y = h + 3.0;
+    g.add(ridge);
+
+    // Balcony bands & classroom windows along both East (+X, facing field) and West (-X)
+    for (let f = 0; f < 3; f++) {
+      const bandE = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 0.5, d + 0.2)), matCoralBand);
+      bandE.position.set(w / 2 + 0.2, f * 2.15 + 1.85, 0);
+      g.add(bandE);
+      const bandW = bandE.clone();
+      bandW.position.x = -w / 2 - 0.2;
+      g.add(bandW);
+
+      for (let i = -5; i <= 5; i++) {
+        const winE = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.15, 2.0)), matWindow);
+        winE.position.set(w / 2 + 0.06, f * 2.15 + 1.05, i * 2.85);
+        g.add(winE);
+        const winW = winE.clone();
+        winW.position.x = -w / 2 - 0.06;
+        g.add(winW);
+      }
+    }
+
+    // Center staircase accent bay facing football field
+    const stair = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, h - 0.1, 4.4)), matWhiteWall);
+    stair.position.set(w / 2 + 0.5, h / 2, 0);
+    stair.castShadow = true;
+    g.add(stair);
+
+    registerLocation('building3', g);
+  }
+
+  // --- 5B. RUAMJAI BUILDING / อาคารรวมใจ (Center of the single straight cheering-stand row along the west edge of pitch!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-16.0, 0, -11.6);
+
+    const w = 3.8;
+    const d = 5.2;
+    addContactShadow(g, w + 2.4, d + 2.6);
+
+    const matYellowRoof = track(makeStandard(0xfacc15, 0.52, 0.14));
+    const matBlueEave = track(makeStandard(0x2563eb, 0.5, 0.18));
+    const matOrangeStair = track(makeStandard(0xfb923c, 0.65, 0.08));
+
+    // Ground floor raised pad & twin open archway pillars
+    const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.9, 0.28, d + 1.4)), matConcrete);
+    plinth.position.y = 0.14;
+    plinth.receiveShadow = true;
+    g.add(plinth);
+
+    // Lower walls with open center pass-through bay
+    [-1.75, 1.75].forEach((pz) => {
+      const pier = new THREE.Mesh(track(new THREE.BoxGeometry(w - 0.5, 2.2, 1.1)), matCreamWall);
+      pier.position.set(0, 1.25, pz);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
+      g.add(pier);
+    });
+
+    // Upper 2nd-story viewing stage deck (y = 2.35)
+    const deck = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.35, 0.32, d + 0.3)), matConcrete);
+    deck.position.y = 2.4;
+    deck.castShadow = true;
+    g.add(deck);
+
+    // Orange-cream symmetrical twin exterior staircases climbing to 2nd-level deck (matching Photos 2 & 3!)
+    [-1, 1].forEach((dir) => {
+      const stair = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.26, 2.6)), matOrangeStair);
+      stair.position.set(w / 2 - 0.55, 1.35, dir * (d / 2 - 0.1));
+      stair.rotation.x = dir * 0.68;
+      stair.castShadow = true;
+      g.add(stair);
+      const stairWall = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.55, 2.5)), matCoralBand);
+      stairWall.position.set(w / 2 + 0.02, 1.55, dir * (d / 2 - 0.1));
+      stairWall.rotation.x = dir * 0.68;
+      g.add(stairWall);
+    });
+
+    // Slender white steel columns supporting the iconic curved yellow roof
+    [-w / 2 + 0.32, w / 2 - 0.32].forEach((px) => {
+      [-d / 2 + 0.35, 0, d / 2 - 0.35].forEach((pz) => {
+        const col = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.11, 0.13, 2.25, 6)),
+          matSteelWhite,
+        );
+        col.position.set(px, 3.62, pz);
+        col.castShadow = true;
+        g.add(col);
+      });
+    });
+
+    // White railing along the 2nd-story pitch-facing viewing balcony
+    const balcRail = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.72, d - 0.3)), matSteelWhite);
+    balcRail.position.set(w / 2 + 0.05, 2.9, 0);
+    g.add(balcRail);
+
+    // Signature curved YELLOW barrel roof with bright BLUE curved trim eaves!
+    const archRoof = createBarrelRoof(d + 1.5, w + 1.4, 1.15, 0.26, matYellowRoof);
+    archRoof.rotation.y = Math.PI / 2;
+    archRoof.position.y = 4.55;
+    g.add(archRoof);
+
+    [-d / 2 - 0.65, d / 2 + 0.65].forEach((ez) => {
+      const blueTrim = createBarrelRoof(0.28, w + 1.55, 1.22, 0.32, matBlueEave);
+      blueTrim.rotation.y = Math.PI / 2;
+      blueTrim.position.set(0, 4.55, ez);
+      g.add(blueTrim);
+    });
+
+    // Crisp Thai signboard "อาคารรวมใจ" facing the football field (+X)
+    const rSignMat = track(
+      makeStandard(0xffffff, 0.45, 0.08, { map: textures.ruamjaiSign }),
+    );
+    const rSign = new THREE.Mesh(track(new THREE.PlaneGeometry(3.4, 0.85)), rSignMat);
+    rSign.rotation.y = Math.PI / 2;
+    rSign.position.set(w / 2 + 0.78, 4.55, 0);
+    g.add(rSign);
+
+    addNightLight(-14.0, 4.2, -11.6, 0xffe4a8, 24, 16);
+    registerLocation('ruamjai', g);
+  }
+
+  // --- 5C. FOUR COLORFUL STEPPED CHEERING STANDS WITH MINI CURVED ROOFS (matching Photo 3!) ---
+  const createSteppedStand = (
+    x: number,
+    z: number,
+    len: number,
+    seatColorHex: number,
+    riserColorHex: number,
+    rotY = 0,
+  ): THREE.Group => {
+    const sg = new THREE.Group();
+    sg.position.set(x, 0, z);
+    sg.rotation.y = rotY;
+    const tiers = 4;
+    const stepD = 0.66;
+    const stepH = 0.46;
+    const totalD = tiers * stepD;
+    const seatMat = track(makeLowPoly(seatColorHex, 0.56, 0.06));
+    const riserMat = track(makeLowPoly(riserColorHex, 0.76, 0.04));
+
+    addContactShadow(sg, totalD + 1.2, len + 1.2);
+
+    // 4 stepped seating tiers rising from pitch side (+X) up toward back (-X)
+    for (let t = 0; t < tiers; t++) {
+      const h = (t + 1) * stepH;
+      const tierX = totalD / 2 - (t + 0.5) * stepD;
+
+      const block = new THREE.Mesh(
+        track(new THREE.BoxGeometry(stepD, h, len)),
+        t === 0 ? matConcrete : riserMat,
+      );
+      block.position.set(tierX, h / 2, 0);
+      block.castShadow = true;
+      block.receiveShadow = true;
+      sg.add(block);
+
+      const seatTop = new THREE.Mesh(
+        track(new THREE.BoxGeometry(stepD + 0.05, 0.14, len + 0.06)),
+        seatMat,
+      );
+      seatTop.position.set(tierX, h + 0.07, 0);
+      seatTop.castShadow = true;
+      seatTop.receiveShadow = true;
+      sg.add(seatTop);
+    }
+
+    // Back safety railing & slender shade-roof posts along top tier (-X)
+    const backH = tiers * stepH;
+    const topRail = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.1, len)), matSteelWhite);
+    topRail.position.set(-totalD / 2 + 0.12, backH + 0.72, 0);
+    sg.add(topRail);
+
+    [-len / 2 + 0.25, 0, len / 2 - 0.25].forEach((rz) => {
+      const post = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.06, 0.06, 1.85, 6)),
+        matSteelWhite,
+      );
+      post.position.set(-totalD / 2 + 0.16, backH + 0.92, rz);
+      post.castShadow = true;
+      sg.add(post);
+    });
+
+    // Cute mini curved shade canopy overhead matching Photo 3!
+    const miniRoof = createBarrelRoof(len + 0.35, 1.65, 0.42, 0.12, seatMat);
+    miniRoof.rotation.y = Math.PI / 2;
+    miniRoof.position.set(-totalD / 2 + 0.55, backH + 1.8, 0);
+    sg.add(miniRoof);
+
+    // Angled side handrails flanking the steps
+    [-len / 2 + 0.08, len / 2 - 0.08].forEach((sz) => {
+      const rail = new THREE.Mesh(
+        track(new THREE.BoxGeometry(totalD + 0.2, 0.08, 0.08)),
+        matSteelWhite,
+      );
+      rail.position.set(0, backH * 0.5 + 0.62, sz);
+      rail.rotation.z = -Math.atan2(backH - stepH, totalD - stepD);
+      sg.add(rail);
+    });
+
+    return sg;
+  };
+
+  // ALL 4 stands stand in ONE straight vertical line beside อาคารรวมใจ facing East (+X) onto the football field!
+  // Pair 1: ฝั่งอาคาร 1 (North of อาคารรวมใจ) — สีเหลือง (Yellow) & สีเขียว (Green)
+  {
+    const northStands = new THREE.Group();
+    northStands.add(createSteppedStand(-16.0, -23.0, 4.4, 0xfacc15, 0xfef08a, 0)); // สีเหลือง
+    northStands.add(createSteppedStand(-16.0, -17.6, 4.4, 0x22c55e, 0xbbf7d0, 0)); // สีเขียว
+    registerLocation('stands-north', northStands);
+  }
+
+  // Pair 2: ฝั่งโดม (South of อาคารรวมใจ) — สีฟ้า (Blue) & สีม่วง (Purple)
+  {
+    const southStands = new THREE.Group();
+    southStands.add(createSteppedStand(-16.0, -5.6, 4.4, 0x0ea5e9, 0xbae6fd, 0)); // สีฟ้า — ติดข้างอาคารรวมใจ
+    southStands.add(createSteppedStand(-16.0, -0.2, 4.4, 0x9333ea, 0xe9d5ff, 0)); // สีม่วง — ฝั่งใกล้โดม (ห่างจากโดม)
+    registerLocation('stands-south', southStands);
+  }
+
+  // --- 6. YELLOW-ROOFED BUILDINGS (Immediately left/West of Building 3!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-42.4, 0, 0.2);
+
+    const addYellowWing = (x: number, z: number, w: number, d: number, h: number, rotY: number, ridgeX: boolean) => {
+      const wg = new THREE.Group();
+      wg.position.set(x, 0, z);
+      wg.rotation.y = rotY;
+      addContactShadow(wg, w + 2.2, d + 2.2);
+
+      const b = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+      b.position.y = h / 2;
+      b.castShadow = true;
+      b.receiveShadow = true;
+      wg.add(b);
+
+      const r = createGableRoof(w + 1.1, 1.9, d + 1.1, matRoofYellow, ridgeX);
+      r.position.y = h;
+      wg.add(r);
+
+      const count = Math.max(2, Math.floor((ridgeX ? w : d) / 2.6));
+      for (let i = 0; i < count; i++) {
+        const offset = ((i + 0.5) / count - 0.5) * (ridgeX ? w - 1.4 : d - 1.4);
+        const win = new THREE.Mesh(
+          track(new THREE.BoxGeometry(ridgeX ? 1.2 : 0.14, 1.1, ridgeX ? 0.14 : 1.2)),
+          matWindowWarm,
+        );
+        if (ridgeX) win.position.set(offset, h * 0.55, d / 2 + 0.05);
+        else win.position.set(w / 2 + 0.05, h * 0.55, offset);
+        wg.add(win);
+      }
+      g.add(wg);
+    };
+
+    // Upper yellow building (relative to -40.8, 0.2)
+    addYellowWing(2.2, -9.2, 5.6, 10.6, 3.6, CAMPUS_AXIS_TILT, false);
+    // Middle horizontal yellow wing
+    addYellowWing(-2.4, -2.0, 11.4, 4.8, 3.8, SOUTH_EDGE_TILT, true);
+    // Lower yellow building
+    addYellowWing(1.2, 12.6, 5.2, 10.4, 3.4, CAMPUS_AXIS_TILT, false);
+
+    // Adjacent small grey-roof auxiliary sheds behind yellow wings (far west edge authenticity)
+    const addSmallShed = (x: number, z: number, w: number, d: number, h: number) => {
+      const s = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matConcrete);
+      s.position.set(x, h / 2, z);
+      s.rotation.y = CAMPUS_AXIS_TILT;
+      s.castShadow = true;
+      s.receiveShadow = true;
+      g.add(s);
+      const sr = createGableRoof(w + 0.6, 1.2, d + 0.6, matRoofGrey, false);
+      sr.position.set(x, h, z);
+      sr.rotation.y = CAMPUS_AXIS_TILT;
+      g.add(sr);
+    };
+    addSmallShed(-6.8, -9.5, 5.2, 9.2, 3.2);
+    addSmallShed(-4.2, 4.2, 7.6, 5.8, 3.1);
+    addSmallShed(-6.2, 14.5, 5.4, 8.8, 3.0);
+
+    registerLocation('yellow-buildings', g);
+  }
+
+  // --- 7. MULTIPURPOSE DOME / โดมอเนกประสงค์ (With Thai Flagpole INSIDE! Separated from Building 2 by the South Internal Road!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-0.2, 0, 12.2);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const w = 36.8;
+    const d = 13.6;
+    const columnH = 4.6;
+    const archH = 4.8;
+    addContactShadow(g, w + 4, d + 4);
+
+    // Painted multipurpose basketball/volleyball court floor inside the open-air dome
+    const floorMat = track(
+      makeStandard(0xffffff, 0.72, 0.04, { map: textures.domeCourt }),
+    );
+    const floor = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.34, d)), floorMat);
+    floor.position.y = 0.17;
+    floor.receiveShadow = true;
+    g.add(floor);
+
+    // Huge vibrant curved RED barrel-vault roof
+    const domeRoof = createBarrelRoof(w + 1.4, d + 1.8, archH, 0.45, matRoofDome);
+    domeRoof.position.y = columnH;
+    g.add(domeRoof);
+
+    // White steel support columns along North & South edges (open sides for breezy Thai school dome!)
+    const colCount = 7;
+    for (let i = 0; i < colCount; i++) {
+      const cx = (i / (colCount - 1) - 0.5) * (w - 1.2);
+      const colN = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.24, 0.28, columnH, 8)),
+        matSteelWhite,
+      );
+      colN.position.set(cx, columnH / 2 + 0.2, -d / 2 + 0.55);
+      colN.castShadow = true;
+      g.add(colN);
+
+      const colS = colN.clone();
+      colS.position.z = d / 2 - 0.55;
+      g.add(colS);
+
+      // Transverse arch rib visible inside/underneath
+      const rib = new THREE.Mesh(
+        track(new THREE.TorusGeometry(d / 2 - 0.6, 0.16, 6, 16, Math.PI)),
+        matSteelWhite,
+      );
+      rib.rotation.y = Math.PI / 2;
+      rib.scale.set(1, archH / (d / 2), 1);
+      rib.position.set(cx, columnH - 0.15, 0);
+      g.add(rib);
+    }
+
+    // Horizontal white edge eaves beams
+    const beamN = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.8, 0.42, 0.42)), matSteelWhite);
+    beamN.position.set(0, columnH, -d / 2 + 0.55);
+    g.add(beamN);
+    const beamS = beamN.clone();
+    beamS.position.z = d / 2 - 0.55;
+    g.add(beamS);
+
+    // Basketball hoops at West & East ends of the dome court
+    [-w / 2 + 2.8, w / 2 - 2.8].forEach((hx, idx) => {
+      const dir = idx === 0 ? 1 : -1;
+      const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 3.3, 0.24)), matDarkTrim);
+      post.position.set(hx, 1.8, 0);
+      g.add(post);
+      const board = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.1, 1.8)), matWhiteWall);
+      board.position.set(hx + dir * 0.6, 3.2, 0);
+      g.add(board);
+      const rim = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.32, 0.05, 6, 12)),
+        matCoralBand,
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(hx + dir * 0.98, 2.85, 0);
+      g.add(rim);
+    });
+
+    // Thai Flagpole standing INSIDE the Multipurpose Dome beneath the central curved red vault!
+    const poleGroup = new THREE.Group();
+    poleGroup.position.set(0, 0.34, -2.0);
+    const poleBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.68, 0.9, 0.5, 8)), matWhiteWall);
+    poleBase.position.y = 0.25;
+    poleGroup.add(poleBase);
+    const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.12, 6.8, 8)), matSteelWhite);
+    pole.position.y = 3.65;
+    pole.castShadow = true;
+    poleGroup.add(pole);
+
+    const flagCanvas = document.createElement('canvas');
+    flagCanvas.width = 128;
+    flagCanvas.height = 80;
+    const fctx = flagCanvas.getContext('2d')!;
+    fctx.fillStyle = '#d92626';
+    fctx.fillRect(0, 0, 128, 80);
+    fctx.fillStyle = '#ffffff';
+    fctx.fillRect(0, 13, 128, 54);
+    fctx.fillStyle = '#1e3a8a';
+    fctx.fillRect(0, 26, 128, 28);
+    const flagTex = track(new THREE.CanvasTexture(flagCanvas));
+    flagTex.colorSpace = THREE.SRGBColorSpace;
+    const flagGeo = track(new THREE.PlaneGeometry(2.5, 1.55, 10, 2));
+    flagGeo.translate(1.25, 0, 0);
+    flagBasePos = new Float32Array(flagGeo.attributes.position.array);
+    flagMesh = new THREE.Mesh(
+      flagGeo,
+      track(makeStandard(0xffffff, 0.8, 0.0, { map: flagTex, side: THREE.DoubleSide })),
+    );
+    flagMesh.position.set(0.05, 6.2, 0);
+    poleGroup.add(flagMesh);
+    g.add(poleGroup);
+
+    // Overhead glowing LED dome fixtures (illuminate warmly at night!)
+    [-10, 0, 10].forEach((lx) => {
+      const fixture = new THREE.Mesh(track(new THREE.BoxGeometry(2.4, 0.25, 0.9)), matDomeLight);
+      fixture.position.set(lx, columnH + archH - 1.0, 0);
+      g.add(fixture);
+    });
+    addNightLight(-0.2, 7.6, 12.2, 0xffe4a8, 78, 36);
+
+    registerLocation('dome', g);
+  }
+
+  // --- 8. BUILDING 2 (Long horizontal RED-roofed building separated from Dome by the South Internal Road!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(-8.5, 0, 29.0);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const w = 55.2;
+    const d = 7.4;
+    const h = 7.4;
+    addContactShadow(g, w + 4, d + 4);
+
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // Classic terracotta-red hipped roof stretching across the entire bottom edge!
+    const roof = createHippedRoof(w + 1.8, 2.75, d + 1.9, 2.6, matRoofTerracotta);
+    roof.position.y = h;
+    g.add(roof);
+
+    // 3 horizontal warm terracotta corridor bands facing both North & South
+    for (let f = 0; f < 3; f++) {
+      const bandS = new THREE.Mesh(
+        track(new THREE.BoxGeometry(w + 0.4, 0.56, 0.72)),
+        matTerracottaBand,
+      );
+      bandS.position.set(0, f * 2.3 + 2.0, d / 2 + 0.2);
+      bandS.castShadow = true;
+      g.add(bandS);
+
+      const bandN = bandS.clone();
+      bandN.position.z = -d / 2 - 0.2;
+      g.add(bandN);
+
+      for (let i = -10; i <= 10; i++) {
+        const winS = new THREE.Mesh(track(new THREE.BoxGeometry(1.72, 1.18, 0.14)), matWindow);
+        winS.position.set(i * 2.45, f * 2.3 + 1.15, d / 2 + 0.06);
+        g.add(winS);
+        const winN = winS.clone();
+        winN.position.z = -d / 2 - 0.06;
+        g.add(winN);
+      }
+    }
+
+    // Subtle vertical white concrete pillars
+    for (let i = -11; i <= 11; i += 2) {
+      const col = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, h, 0.68)), matWhiteWall);
+      col.position.set(i * 2.45, h / 2, d / 2 + 0.22);
+      g.add(col);
+      const colB = col.clone();
+      colB.position.z = -d / 2 - 0.22;
+      g.add(colB);
+    }
+
+    // Central stairwell entrance pediment
+    const entry = new THREE.Mesh(track(new THREE.BoxGeometry(6.8, h + 0.4, 1.4)), matWhiteWall);
+    entry.position.set(0, h / 2 + 0.2, d / 2 + 0.55);
+    entry.castShadow = true;
+    g.add(entry);
+
+    addNightLight(-8.5, 6.2, 22.8, 0xffd27a, 32, 28);
+    registerLocation('building2', g);
+  }
+
+  // --- 9. ENTRANCE GATE / ประตูทางเข้า (Upper Right on East Public Road — exact match to Photo 1!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(29.6, 0, -31.8);
+    g.rotation.y = Math.PI / 2 + eastRoadAngle; // Local +Z faces East onto public road; +X = Right (Building 1 side), -X = Left
+
+    // Concrete driveway leading straight from East road into school
+    const driveway = new THREE.Mesh(
+      track(new THREE.BoxGeometry(6.8, 0.14, 16.0)),
+      track(makeStandard(0xc9c3b8, 0.88, 0.02)),
+    );
+    driveway.position.set(0, 0.07, -6.5);
+    driveway.receiveShadow = true;
+    g.add(driveway);
+
+    // Tall white tubular steel truss arch frame spanning the driveway (exact match to Photo 1!)
+    const archH = 5.2;
+    [-4.6, -4.0, 4.0, 4.6].forEach((px) => {
+      const post = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.11, 0.13, archH, 8)),
+        matWhiteWall,
+      );
+      post.position.set(px, archH / 2, 0.4);
+      post.castShadow = true;
+      g.add(post);
+      // Decorative gold finial ball cap
+      const finial = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 8, 6)), matGold);
+      finial.position.set(px, archH + 0.18, 0.4);
+      g.add(finial);
+    });
+    // Horizontal white truss cross-bars on left & right wings and overhead
+    [3.85, 4.4, 4.95].forEach((hy) => {
+      const bar = new THREE.Mesh(track(new THREE.BoxGeometry(9.6, 0.12, 0.12)), matWhiteWall);
+      bar.position.set(0, hy, 0.4);
+      g.add(bar);
+    });
+    // Short concrete lower fence piers flanking iron gates
+    [-4.8, 4.8].forEach((px) => {
+      const pier = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 2.4, 0.95)), matTerracottaBand);
+      pier.position.set(px, 1.2, 0.4);
+      pier.castShadow = true;
+      g.add(pier);
+      const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.26, 8, 6)), matLampBulb);
+      lamp.position.set(px, 2.65, 0.4);
+      g.add(lamp);
+    });
+
+    // Royal BLUE signboard with GOLD Thai letters "โรงเรียนสามพรานวิทยา"
+    const signFrame = new THREE.Mesh(
+      track(new THREE.BoxGeometry(7.6, 1.78, 0.28)),
+      track(makeStandard(0x1e4d8c, 0.42, 0.12)),
+    );
+    signFrame.position.set(0, 4.42, 0.46);
+    signFrame.castShadow = true;
+    g.add(signFrame);
+
+    const signMat = track(
+      makeStandard(0xffffff, 0.42, 0.1, { map: textures.entranceSign }),
+    );
+    const signFront = new THREE.Mesh(track(new THREE.PlaneGeometry(7.45, 1.65)), signMat);
+    signFront.position.set(0, 4.42, 0.62);
+    g.add(signFront);
+    const signBack = signFront.clone();
+    signBack.rotation.y = Math.PI;
+    signBack.position.z = 0.30;
+    g.add(signBack);
+
+    // Dark wrought-iron fence gate rails (ประตูรั้วเหล็ก)
+    const ironMat = track(makeStandard(0x3a2d28, 0.55, 0.6));
+    const fenceRailTop = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.09, 0.09)), ironMat);
+    fenceRailTop.position.set(3.2, 1.85, 0.4);
+    g.add(fenceRailTop);
+    const fenceRailBot = fenceRailTop.clone();
+    fenceRailBot.position.y = 0.35;
+    g.add(fenceRailBot);
+    for (let i = 0; i < 10; i++) {
+      const bar = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 1.55, 0.06)), ironMat);
+      bar.position.set(1.75 + i * 0.32, 1.1, 0.4);
+      g.add(bar);
+    }
+
+    // Striped open boom barrier gate
+    const bar = new THREE.Mesh(
+      track(new THREE.BoxGeometry(5.6, 0.14, 0.14)),
+      track(makeStandard(0xfbbf24, 0.4, 0.25)),
+    );
+    bar.position.set(-1.3, 1.68, 0.1);
+    bar.rotation.z = 0.28;
+    g.add(bar);
+
+    // Left-side (-X) Security guard booth with RED awning canopy (Photo 1 left!)
+    const booth = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 2.35, 2.2)), matWhiteWall);
+    booth.position.set(-5.6, 1.18, -1.6);
+    booth.castShadow = true;
+    g.add(booth);
+    const boothAwning = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.9, 0.2, 3.2)),
+      matCoralBand,
+    );
+    boothAwning.position.set(-5.2, 2.42, -1.6);
+    boothAwning.rotation.z = -0.18;
+    boothAwning.castShadow = true;
+    g.add(boothAwning);
+    const boothWin = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.9, 0.12)), matWindowWarm);
+    boothWin.position.set(-5.6, 1.55, -0.46);
+    g.add(boothWin);
+
+    // Right-side (+X) White & Pastel Pink Building Wing edge matching Photo 1 right!
+    const matPink = track(makeStandard(0xe6a6ba, 0.72, 0.04));
+    const wing = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 6.2, 8.6)), matWhiteWall);
+    wing.position.set(6.0, 3.1, -3.8);
+    wing.castShadow = true;
+    g.add(wing);
+    [2.2, 4.4, 6.0].forEach((py) => {
+      const pBand = new THREE.Mesh(track(new THREE.BoxGeometry(3.55, 0.45, 8.8)), matPink);
+      pBand.position.set(6.0, py, -3.8);
+      g.add(pBand);
+    });
+
+    // Right-side (+X) Curved WHITE walkway canopy roof (หลังคาทางเดินโค้งสีขาว — Photo 1 foreground right!)
+    const whiteCanopy = createBarrelRoof(4.2, 2.6, 0.75, 0.14, matWhiteWall);
+    whiteCanopy.rotation.y = Math.PI / 2;
+    whiteCanopy.position.set(4.5, 2.35, -0.8);
+    g.add(whiteCanopy);
+
+    // Row of Thai National Flags & Royal Yellow Flags along the right fence/garden!
+    const miniThaiMat = track(makeStandard(0x1d4ed8, 0.7, 0.0));
+    const miniThaiRed = track(makeStandard(0xdc2626, 0.7, 0.0));
+    const miniYellowMat = track(makeStandard(0xfacc15, 0.68, 0.02));
+    [0.1, -1.5, -3.1, -4.7].forEach((fz, idx) => {
+      const fPole = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6)),
+        matWhiteWall,
+      );
+      fPole.position.set(3.55, 1.3, fz);
+      g.add(fPole);
+      if (idx % 2 === 0) {
+        // Thai flag accent
+        const tfTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.22, 0.75)), miniThaiRed);
+        tfTop.position.set(3.55, 2.45, fz - 0.36);
+        const tfMid = new THREE.Mesh(track(new THREE.BoxGeometry(0.07, 0.18, 0.75)), miniThaiMat);
+        tfMid.position.set(3.55, 2.26, fz - 0.36);
+        const tfBot = tfTop.clone();
+        tfBot.position.y = 2.08;
+        g.add(tfTop, tfMid, tfBot);
+      } else {
+        // Royal yellow flag
+        const yf = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.56, 0.75)), miniYellowMat);
+        yf.position.set(3.55, 2.28, fz - 0.36);
+        g.add(yf);
+      }
+    });
+
+    // Neat green hedge planters flanking the concrete entrance road
+    [-2.5, -5.8].forEach((hz) => {
+      const hedge = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.9, 0.65, 2.4)),
+        track(makeLowPoly(0x3f9142, 0.9, 0.0)),
+      );
+      hedge.position.set(3.75, 0.32, hz);
+      g.add(hedge);
+    });
+
+    addNightLight(29.6, 5.4, -31.8, 0xffd584, 42, 24);
+    registerLocation('gate-in', g);
+  }
+
+  // --- 10. EXIT GATE / ประตูทางออก (Lower Right on East Road near Building 2!) ---
+  {
+    const g = new THREE.Group();
+    g.position.set(22.8, 0, 27.6);
+    g.rotation.y = Math.PI / 2 + eastRoadAngle;
+
+    [-3.4, 3.4].forEach((px) => {
+      const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 3.8, 1.05)), matWhiteWall);
+      pillar.position.set(px, 1.9, 0);
+      pillar.castShadow = true;
+      g.add(pillar);
+      const cap = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, 0.36, 1.3)), matTerracottaBand);
+      cap.position.set(px, 3.9, 0);
+      g.add(cap);
+      const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.3, 8, 6)), matLampBulb);
+      lamp.position.set(px, 4.4, 0);
+      g.add(lamp);
+    });
+
+    const arch = new THREE.Mesh(track(new THREE.BoxGeometry(8.2, 1.35, 0.85)), matTerracottaBand);
+    arch.position.set(0, 4.15, 0);
+    arch.castShadow = true;
+    g.add(arch);
+
+    const exitSignMat = track(
+      makeStandard(0xffffff, 0.45, 0.1, { map: textures.exitSign }),
+    );
+    const signF = new THREE.Mesh(track(new THREE.PlaneGeometry(5.6, 1.35)), exitSignMat);
+    signF.position.set(0, 4.18, 0.45);
+    g.add(signF);
+    const signB = signF.clone();
+    signB.rotation.y = Math.PI;
+    signB.position.z = -0.45;
+    g.add(signB);
+
+    const barrier = new THREE.Mesh(
+      track(new THREE.BoxGeometry(4.8, 0.16, 0.16)),
+      track(makeStandard(0xf97316, 0.45, 0.2)),
+    );
+    barrier.position.set(-0.6, 1.5, 0);
+    barrier.rotation.z = -0.18;
+    g.add(barrier);
+
+    addNightLight(22.8, 4.8, 27.6, 0xffd584, 34, 20);
+    registerLocation('gate-out', g);
+  }
+
+  // --- SURROUNDING NEIGHBORHOOD HOUSES (East side across the public road, matching photo!) ---
+  const housePalette = [0xb45309, 0xc2410c, 0x3b82f6, 0x64748b, 0x9a3412, 0x0f766e, 0x854d0e];
+  const neighborSpecs: [number, number, number, number, number, number][] = [
+    // [offsetFromRoad, z, width, depth, height, colorIdx]
+    [16.5, -35, 8.2, 6.2, 4.4, 3],
+    [18.2, -25, 7.2, 7.0, 3.6, 2],
+    [17.0, -14, 8.4, 8.6, 4.8, 0],
+    [18.0, -4, 6.8, 6.4, 3.4, 4],
+    [16.6, 5, 7.6, 7.2, 4.2, 1],
+    [17.8, 15, 7.8, 7.4, 3.8, 5],
+    [16.5, 25, 8.6, 6.8, 4.0, 6],
+    [29.0, -28, 7.0, 6.5, 3.5, 1],
+    [28.5, -10, 7.6, 7.2, 4.0, 0],
+    [29.2, 10, 8.0, 6.4, 3.6, 2],
+    [28.0, 22, 6.8, 7.0, 4.2, 3],
+    // Far upper-left industrial/school neighboring block seen in photo
+    [-112, -32, 13.0, 9.0, 5.2, 3],
+  ];
+  neighborSpecs.forEach(([offsetX, z, w, d, h, cIdx]) => {
+    const hg = new THREE.Group();
+    if (offsetX < -50) {
+      hg.position.set(-56, 0, z);
+    } else {
+      hg.position.set(eastRoadCenterX(z) + offsetX, 0, z);
+    }
+    hg.rotation.y = (Math.random() - 0.5) * 0.08 + eastRoadAngle;
+    const hBody = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    hBody.position.y = h / 2;
+    hBody.castShadow = !isSoftwareGl;
+    hBody.receiveShadow = true;
+    hg.add(hBody);
+
+    const hRoof = createHippedRoof(
+      w + 1.0,
+      1.8,
+      d + 1.0,
+      1.1,
+      track(makeLowPoly(housePalette[cIdx % housePalette.length], 0.72, 0.05)),
+    );
+    hRoof.position.y = h;
+    hg.add(hRoof);
+
+    const hw = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 1.0, 0.14)), matWindowWarm);
+    hw.position.set(0, h * 0.55, d / 2 + 0.05);
+    hg.add(hw);
+    scene.add(hg);
+  });
+
+  // --- INSTANCED LOW-POLY TREES (Campus & Surrounding Greenery!) ---
+  const treeCoords: [number, number, number][] = []; // [x, z, scale]
+  // Row of lush shade trees lining outer edge of south perimeter wall behind Building 2!
+  for (let x = -34; x <= 16; x += 5.0) {
+    treeCoords.push([x, 35.4 + (x + 10) * 0.04, 0.92 + (x % 3) * 0.06]);
+  }
+  // Framing outer East public sidewalk (keeps East Concrete Road completely clear!)
+  for (let z = -22; z <= 18; z += 6.5) {
+    treeCoords.push([eastRoadCenterX(z) + 5.6, z, 0.96]);
+  }
+  // Subtle trees flanking outer edges & lush shade trees clear of roads, parking lot & fence!
+  treeCoords.push([-18.2, 4.4, 0.92]);
+  treeCoords.push([15.8, -30.2, 0.9]);
+  treeCoords.push([-50.5, -24.5, 1.1]);
+  treeCoords.push([-50.5, -33.5, 1.08]);
+  treeCoords.push([-48.5, -17.2, 0.98]);
+  // Trees flanking Dome east side & far west of Building 3
+  treeCoords.push([19.8, 10.6, 0.88]);
+  treeCoords.push([19.8, 16.5, 0.88]);
+  // Gorgeous red-orange Flame Trees (ต้นหางนกยูง) matching Photo 2 foreground!
+  const addFlameTree = (fx: number, fz: number, scale = 1.0) => {
+    const fg = new THREE.Group();
+    fg.position.set(fx, 0, fz);
+    fg.scale.setScalar(scale);
+    const tr = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.22, 0.36, 2.4, 6)),
+      track(makeLowPoly(0x6e472f, 0.92, 0.0)),
+    );
+    tr.position.y = 1.2;
+    tr.castShadow = !isSoftwareGl;
+    fg.add(tr);
+    const leafC = new THREE.Mesh(
+      track(new THREE.IcosahedronGeometry(1.9, 1)),
+      track(makeLowPoly(0x3f9142, 0.88, 0.0)),
+    );
+    leafC.position.y = 3.0;
+    leafC.scale.set(1.18, 0.72, 1.1);
+    fg.add(leafC);
+    [
+      [-0.8, 3.3, 0.5, 0.95],
+      [0.85, 3.4, -0.35, 0.85],
+      [0.15, 3.6, 0.65, 0.78],
+    ].forEach(([bx, by, bz, br]) => {
+      const bloom = new THREE.Mesh(
+        track(new THREE.IcosahedronGeometry(br, 0)),
+        track(makeLowPoly(0xf94c10, 0.82, 0.02)),
+      );
+      bloom.position.set(bx, by, bz);
+      fg.add(bloom);
+    });
+    scene.add(fg);
+  };
+  addFlameTree(18.8, 4.2, 1.08);
+  addFlameTree(12.2, 4.2, 0.9);
+  addFlameTree(-18.2, 4.2, 0.92);
+
+  // Lush trimmed bushes & colorful flowerbed gardens clear of internal roads!
+  const bushMat = track(makeLowPoly(0x3da34d, 0.9, 0.0));
+  const flowerPalette = [0xf43f5e, 0xfbbf24, 0xfb7185, 0xc084fc, 0xf97316];
+  const gardenSpots: [number, number, number, number][] = [
+    // [x, z, width, depth]
+    [-18.2, -14.8, 1.0, 2.2], // Beside Ruamjai
+    [-18.2, -8.4, 1.0, 2.2],
+    [10.2, -29.8, 3.6, 1.1], // Building 1 front edge
+    [1.8, -29.8, 3.0, 1.1],
+    [21.2, -20.5, 1.0, 3.6], // East pitch garden strip
+    [20.4, 1.2, 1.1, 3.8],
+    [-18.2, 2.8, 1.0, 2.0], // Near purple stand
+  ];
+  gardenSpots.forEach(([gx, gz, gw, gd], idx) => {
+    const bed = new THREE.Mesh(track(new THREE.BoxGeometry(gw, 0.24, gd)), matConcrete);
+    bed.position.set(gx, 0.12, gz);
+    bed.receiveShadow = true;
+    scene.add(bed);
+    const bush = new THREE.Mesh(track(new THREE.BoxGeometry(gw - 0.22, 0.56, gd - 0.22)), bushMat);
+    bush.position.set(gx, 0.44, gz);
+    bush.castShadow = !isSoftwareGl;
+    scene.add(bush);
+    const bloomCount = Math.max(2, Math.floor((gw + gd) * 0.7));
+    for (let f = 0; f < bloomCount; f++) {
+      const fl = new THREE.Mesh(
+        track(new THREE.IcosahedronGeometry(0.24, 0)),
+        track(makeLowPoly(flowerPalette[(idx + f) % flowerPalette.length], 0.85, 0.0)),
+      );
+      const t = (f + 0.5) / bloomCount - 0.5;
+      fl.position.set(
+        gw > gd ? gx + t * (gw - 0.5) : gx + ((f % 2) - 0.5) * 0.35,
+        0.78,
+        gd >= gw ? gz + t * (gd - 0.5) : gz + ((f % 2) - 0.5) * 0.35,
+      );
+      scene.add(fl);
+    }
+  });
+  // Trees west of yellow buildings
+  for (let z = -14; z <= 26; z += 6.8) {
+    treeCoords.push([-52.5, z, 1.15 + Math.random() * 0.25]);
+  }
+  // Trees along far south road & surrounding green belt
+  for (let x = -72; x <= 68; x += 14) {
+    if (Math.abs(x - eastRoadCenterX(44)) > 10) {
+      treeCoords.push([x, southRoadCenterZ(x) + 8.5, 1.15 + (Math.abs(x) % 5) * 0.08]);
+    }
+  }
+  // Trees sprinkled behind neighborhood houses (east) & north border
+  for (let i = 0; i < 36; i++) {
+    const angle = (i / 36) * Math.PI * 2;
+    const rad = 58 + (i % 4) * 14;
+    const tx = Math.cos(angle) * rad * 1.15;
+    const tz = Math.sin(angle) * rad * 0.85;
+    // Keep clear of main public roads
+    if (Math.abs(tx - eastRoadCenterX(tz)) < 7.5) continue;
+    if (Math.abs(tz - southRoadCenterZ(tx)) < 7.5) continue;
+    treeCoords.push([tx, tz, 1.05 + (i % 3) * 0.28]);
+  }
+
+  const trunkGeo = track(new THREE.CylinderGeometry(0.24, 0.36, 2.2, 6));
+  const trunkMat = track(makeLowPoly(0x7c5338, 0.92, 0.0));
+  const canopyGeo = track(new THREE.IcosahedronGeometry(1.75, 1));
+  const canopyMat = track(makeLowPoly(0xffffff, 0.88, 0.0));
+
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
+  const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, treeCoords.length);
+  trunkInst.castShadow = !isSoftwareGl;
+  canopyInst.castShadow = !isSoftwareGl;
+  canopyInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  const tintColor = new THREE.Color();
+  const treePalette = [0x47a846, 0x57be4e, 0x3b9140, 0x6ac855, 0x4db359];
+
+  treeCoords.forEach(([tx, tz, sc], idx) => {
+    dummy.position.set(tx, 1.1 * sc, tz);
+    dummy.rotation.set(0, (idx * 1.7) % (Math.PI * 2), 0);
+    dummy.scale.set(sc, sc, sc);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(tx, 3.05 * sc, tz);
+    dummy.scale.set(sc * (0.95 + (idx % 3) * 0.08), sc * 0.86, sc * (0.95 + ((idx + 1) % 3) * 0.08));
+    dummy.updateMatrix();
+    canopyInst.setMatrixAt(idx, dummy.matrix);
+
+    tintColor.setHex(treePalette[idx % treePalette.length]);
+    canopyInst.setColorAt(idx, tintColor);
+  });
+  trunkInst.instanceMatrix.needsUpdate = true;
+  canopyInst.instanceMatrix.needsUpdate = true;
+  if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+  trunkInst.computeBoundingSphere();
+  canopyInst.computeBoundingSphere();
+  scene.add(trunkInst);
+  scene.add(canopyInst);
+
+  // --- CUTE LOW-POLY CLOUDS ---
+  const cloudMat = track(makeLowPoly(0xffffff, 0.9, 0.0));
+  const cloudGroups: { group: THREE.Group; baseX: number; speed: number }[] = [];
+  const cloudSpecs: [number, number, number, number][] = [
+    [-45, 42, -26, 1.4],
+    [22, 46, -34, 1.25],
+    [-12, 49, 14, 1.05],
+    [52, 44, 6, 1.3],
+    [-62, 47, 22, 1.15],
+  ];
+  cloudSpecs.forEach(([cx, cy, cz, sc], idx) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.scale.setScalar(sc);
+    const p1 = new THREE.Mesh(track(new THREE.IcosahedronGeometry(3.4, 1)), cloudMat);
+    const p2 = new THREE.Mesh(track(new THREE.IcosahedronGeometry(2.6, 1)), cloudMat);
+    p2.position.set(-3.1, -0.4, 0.4);
+    const p3 = new THREE.Mesh(track(new THREE.IcosahedronGeometry(2.5, 1)), cloudMat);
+    p3.position.set(3.2, -0.5, -0.3);
+    cg.add(p1, p2, p3);
+    scene.add(cg);
+    cloudGroups.push({ group: cg, baseX: cx, speed: 0.9 + idx * 0.22 });
+  });
+
+  // --- ANIMATED LOW-POLY CARS ON EAST & SOUTH ROADS ---
+  const carColors = [0xef4444, 0xf59e0b, 0x0ea5e9, 0xf8fafc, 0x10b981];
+  const cars: AnimatedCar[] = [
+    { group: createLowPolyCar(carColors[0], matCarHeadlight, matCarTaillight), axis: 'east', direction: 1, progress: 0.18, speed: 0.048, laneOffset: -1.55 },
+    { group: createLowPolyCar(carColors[1], matCarHeadlight, matCarTaillight), axis: 'east', direction: -1, progress: 0.72, speed: 0.052, laneOffset: 1.55 },
+    { group: createLowPolyCar(carColors[2], matCarHeadlight, matCarTaillight), axis: 'south', direction: 1, progress: 0.25, speed: 0.038, laneOffset: 1.75 },
+    { group: createLowPolyCar(carColors[3], matCarHeadlight, matCarTaillight), axis: 'south', direction: -1, progress: 0.65, speed: 0.042, laneOffset: -1.75 },
+  ];
+  cars.forEach((c) => scene.add(c.group));
+
+  // --- SELECTION HIGHLIGHT RING ---
+  const ringGeo = track(new THREE.RingGeometry(0.88, 1.0, 48));
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  const highlightRing = new THREE.Mesh(ringGeo, ringMat);
+  highlightRing.visible = false;
+  highlightRing.position.y = 0.26;
+  scene.add(highlightRing);
+
+  let activeHighlightId: string | null = null;
+  const setHighlightLocation = (id: string | null) => {
+    activeHighlightId = id;
+    if (!id) {
+      highlightRing.visible = false;
+      return;
+    }
+    const loc = CAMPUS_LOCATIONS.find((l) => l.id === id);
+    if (!loc) {
+      highlightRing.visible = false;
+      return;
+    }
+    const radiusMap: Record<string, number> = {
+      building1: 18,
+      skybridge: 8.5,
+      building2: 28,
+      building3: 18,
+      ruamjai: 5.5,
+      'stands-north': 7.5,
+      'stands-south': 7.5,
+      dome: 20,
+      football: 22,
+      canteen: 14,
+      discipline: 7.5,
+      'yellow-buildings': 14,
+      'gate-in': 7,
+      'gate-out': 6.5,
+    };
+    const r = radiusMap[id] ?? 10;
+    highlightRing.position.set(loc.position[0], 0.28, loc.position[2]);
+    highlightRing.scale.set(r, 1, r * 0.72);
+    highlightRing.visible = true;
+  };
+
+  // --- DAY / NIGHT SYSTEM (Smooth 0..24 hour interpolation) ---
+  const colorDaySky = new THREE.Color(0xbce4ff);
+  const colorSunsetSky = new THREE.Color(0xffb382);
+  const colorNightSky = new THREE.Color(0x0f1a33);
+  const colorDaySun = new THREE.Color(0xfff5d6);
+  const colorSunsetSun = new THREE.Color(0xff9b54);
+  const colorMoon = new THREE.Color(0x9ec2ff);
+  const colorDayHemiSky = new THREE.Color(0xbce4ff);
+  const colorNightHemiSky = new THREE.Color(0x2d4375);
+  const colorDayHemiGround = new THREE.Color(0x7eb865);
+  const colorNightHemiGround = new THREE.Color(0x162238);
+  const colorCloudDay = new THREE.Color(0xffffff);
+  const colorCloudSunset = new THREE.Color(0xffd2b0);
+  const colorCloudNight = new THREE.Color(0x3a4d75);
+  const _sky = new THREE.Color();
+
+  const updateTimeOfDay = (hour: number) => {
+    const h = ((hour % 24) + 24) % 24;
+    // Daylight factor: 0 at deep night, 1 at bright day
+    const sunElev = Math.sin(((h - 6) / 12) * Math.PI); // peaks at 12:00 (+1), nadir 00:00 (-1)
+    const dayFactor = THREE.MathUtils.clamp((sunElev + 0.15) / 0.55, 0, 1);
+    const sunsetBand = Math.exp(-Math.pow((sunElev - 0.08) / 0.24, 2)); // smooth twilight glow
+    const nightFactor = 1 - THREE.MathUtils.clamp((sunElev + 0.08) / 0.35, 0, 1);
+
+    // Sky & matching horizon fog
+    _sky.copy(colorNightSky).lerp(colorDaySky, dayFactor);
+    if (sunsetBand > 0.02) {
+      _sky.lerp(colorSunsetSky, sunsetBand * 0.62);
+    }
+    (scene.background as THREE.Color).copy(_sky);
+    (scene.fog as THREE.FogExp2).color.copy(_sky);
+    (scene.fog as THREE.FogExp2).density = THREE.MathUtils.lerp(0.0024, 0.0038, nightFactor);
+
+    // Sun & Moon arc trajectories
+    const sunAngle = ((h - 6) / 12) * Math.PI;
+    const sunX = Math.cos(sunAngle) * 78;
+    const sunY = Math.max(8, Math.sin(sunAngle) * 82);
+    const sunZ = 34;
+
+    if (dayFactor > 0.12) {
+      sunLight.position.set(sunX, sunY, sunZ);
+      sunLight.color.copy(colorDaySun).lerp(colorSunsetSun, sunsetBand * 0.78);
+      sunLight.intensity = THREE.MathUtils.lerp(0.5, 2.2, dayFactor);
+      sunOrb.visible = true;
+      sunOrb.position.set(sunX * 1.45, Math.max(4, Math.sin(sunAngle) * 105), -42);
+      moonOrb.visible = false;
+    } else {
+      const moonAngle = ((h + 6) / 12) * Math.PI;
+      const mx = Math.cos(moonAngle) * 60;
+      const my = Math.max(22, Math.sin(moonAngle) * 66);
+      sunLight.position.set(mx, my, -24);
+      sunLight.color.copy(colorMoon);
+      sunLight.intensity = 0.72;
+      sunOrb.visible = false;
+      moonOrb.visible = true;
+      moonOrb.position.set(mx * 1.5, Math.max(28, my * 1.25), -58);
+    }
+
+    // Hemisphere ambient fill
+    hemiLight.color.copy(colorNightHemiSky).lerp(colorDayHemiSky, dayFactor);
+    hemiLight.groundColor.copy(colorNightHemiGround).lerp(colorDayHemiGround, dayFactor);
+    hemiLight.intensity = THREE.MathUtils.lerp(0.46, 0.98, dayFactor);
+    fillLight.intensity = THREE.MathUtils.lerp(0.2, 0.52, dayFactor);
+
+    // Cloud tint & night stars
+    cloudMat.color.copy(colorCloudNight).lerp(colorCloudDay, dayFactor);
+    if (sunsetBand > 0.05) cloudMat.color.lerp(colorCloudSunset, sunsetBand * 0.65);
+    starMat.opacity = nightFactor * 0.92;
+
+    // Night illumination: glowing windows, street lamps, dome floodlights, car lights!
+    const lampLevel = Math.pow(nightFactor, 0.75);
+    matWindow.emissiveIntensity = lampLevel * 2.1;
+    matWindowWarm.emissiveIntensity = lampLevel * 2.35;
+    matLampBulb.emissiveIntensity = 0.1 + lampLevel * 3.0;
+    matDomeLight.emissiveIntensity = 0.12 + lampLevel * 2.6;
+    matCarHeadlight.emissiveIntensity = 0.1 + lampLevel * 3.2;
+    matCarTaillight.emissiveIntensity = 0.25 + lampLevel * 2.0;
+
+    nightPointLights.forEach((entry) => {
+      entry.light.intensity = entry.maxIntensity * lampLevel;
+    });
+  };
+
+  // Initialize default sunny late morning (10:30 AM)
+  updateTimeOfDay(10.5);
+
+  // --- FRAME ANIMATION UPDATE (Zero GC allocations) ---
+  const updateAnimation = (elapsed: number, delta: number) => {
+    // Flutter Thai flag gently in breeze
+    if (flagMesh && flagBasePos) {
+      const posAttr = flagMesh.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        const bx = flagBasePos[i * 3];
+        const by = flagBasePos[i * 3 + 1];
+        const wave = Math.sin(elapsed * 4.2 - bx * 2.4) * (bx * 0.09);
+        posAttr.setZ(i, wave);
+        posAttr.setY(i, by + Math.sin(elapsed * 3.1 - bx * 1.6) * (bx * 0.02));
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    // Drift fluffy low-poly clouds softly
+    cloudGroups.forEach((c) => {
+      c.group.position.x = ((c.baseX + elapsed * c.speed + 110) % 220) - 110;
+    });
+
+    // Subtle breathing glow on selected building ground ring
+    if (highlightRing.visible && activeHighlightId) {
+      ringMat.opacity = 0.58 + Math.sin(elapsed * 3.5) * 0.22;
+    }
+
+    // Gently cruise cute low-poly cars along East & South public roads
+    cars.forEach((c) => {
+      c.progress += c.direction * c.speed * delta;
+      if (c.progress > 1) c.progress -= 1;
+      if (c.progress < 0) c.progress += 1;
+
+      if (c.axis === 'east') {
+        const z = -54 + c.progress * 108;
+        const x = eastRoadCenterX(z) + c.laneOffset;
+        c.group.position.set(x, 0.16, z);
+        c.group.rotation.y = (c.direction === 1 ? 0 : Math.PI) + eastRoadAngle;
+      } else {
+        const x = -78 + c.progress * 156;
+        const z = southRoadCenterZ(x) + c.laneOffset;
+        c.group.position.set(x, 0.16, z);
+        c.group.rotation.y = (c.direction === 1 ? Math.PI / 2 : -Math.PI / 2) - southRoadAngle;
+      }
+    });
+  };
+
+  return {
+    scene,
+    pickables,
+    locationGroups,
+    updateTimeOfDay,
+    updateAnimation,
+    setHighlightLocation,
+    dispose: () => {
+      disposables.forEach((d) => d.dispose());
+    },
+  };
+}
