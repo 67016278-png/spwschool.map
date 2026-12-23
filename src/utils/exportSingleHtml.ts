@@ -587,7 +587,7 @@ export function downloadSingleFileHtml(): void {
     const b3WallMat = new THREE.MeshStandardMaterial({ color: 0xf6e29c, roughness: 0.84 });
     const b3RoofMat = new THREE.MeshStandardMaterial({ color: 0xd26a5b, roughness: 0.64 });
     const b3OrangeMat = new THREE.MeshStandardMaterial({ color: 0xe39b5e, roughness: 0.72 });
-    const b3G = addBoxBuilding(-29.4, 1.5, 9.2, 34.4, 6.8, EAST_TILT, b3WallMat, b3RoofMat, 3);
+    const b3G = addBoxBuilding(-29.4, 1.5, 9.2, 34.4, 6.8, 0, b3WallMat, b3RoofMat, 3);
     for (let f = 0; f < 3; f++) {
       const be = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 34.6), b3OrangeMat);
       be.position.set(4.8, f * 2.15 + 1.85, 0); b3G.add(be);
@@ -989,6 +989,93 @@ export function downloadSingleFileHtml(): void {
       beam.position.y = 4.15; g.add(beam);
       scene.add(g);
       addNightLight(eastRoadX(23.35) - 4.8, 4.8, 23.35, 34, 20);
+    }
+
+    // Brown-roofed house & Creators Diorama (ผู้จัดทำ)
+    {
+      const hx = eastRoadX(25) + 16.5;
+      const hg = new THREE.Group();
+      hg.position.set(hx, 0, 25);
+      const hBody = new THREE.Mesh(new THREE.BoxGeometry(8.6, 4.0, 6.8), cream);
+      hBody.position.y = 2.0; hBody.castShadow = true; hBody.receiveShadow = true; hg.add(hBody);
+      const hRoof = createHippedRoof(9.6, 1.8, 7.8, 1.1, new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.72, flatShading: true }));
+      hRoof.position.y = 4.0; hg.add(hRoof);
+      const hDoor = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.14), new THREE.MeshStandardMaterial({ color: 0x6e472f }));
+      hDoor.position.set(0, 1.1, 3.45); hg.add(hDoor);
+      [-2.2, 2.2].forEach((wx) => {
+        const hw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 0.14), winMat);
+        hw.position.set(wx, 2.2, 3.45); hg.add(hw);
+      });
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.9), new THREE.MeshStandardMaterial({ color: 0x854d0e }));
+      canopy.position.set(0, 2.38, 3.8); canopy.rotation.x = 0.18; hg.add(canopy);
+      scene.add(hg);
+
+      const cg = new THREE.Group();
+      cg.position.set(hx, 0, 30.8);
+      const patio = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.16, 4.0), new THREE.MeshStandardMaterial({ color: 0xe6dfd3 }));
+      patio.position.y = 0.08; patio.receiveShadow = true; cg.add(patio);
+      const mSkin = new THREE.MeshStandardMaterial({ color: 0xffd7ba });
+      const mHair = new THREE.MeshStandardMaterial({ color: 0x1f1b24 });
+      const mNavy = new THREE.MeshStandardMaterial({ color: 0x1e3a8a });
+      const mShort = new THREE.MeshStandardMaterial({ color: 0x1f2937 });
+      const mShoe = new THREE.MeshStandardMaterial({ color: 0x111827 });
+      const mPink = new THREE.MeshStandardMaterial({ color: 0xec4899 });
+      const addLegs = (p) => [-0.16, 0.16].forEach((lx) => {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.34), mShoe); sh.position.set(lx, 0.23, 0.05); p.add(sh);
+        const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.18, 8), whiteMat); sk.position.set(lx, 0.39, 0); p.add(sk);
+        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.38, 8), mSkin); lg.position.set(lx, 0.66, 0); p.add(lg);
+      });
+      const addEyes = (p, hy) => {
+        [-0.14, 0.14].forEach((ex) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), mShoe); e.position.set(ex, hy + 0.04, 0.41); p.add(e); });
+        const sm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.04), mPink); sm.position.set(0, hy - 0.13, 0.42); p.add(sm);
+      };
+      // Girl
+      const girl = new THREE.Group(); girl.position.set(-1.95, 0, -0.55); addLegs(girl);
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 0.62, 12), mNavy); skirt.position.y = 1.06; girl.add(skirt);
+      const gt = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 0.44), whiteMat); gt.position.y = 1.66; girl.add(gt);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.08), mNavy); rib.position.set(0, 1.88, 0.24); girl.add(rib);
+      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.085, 0.58, 8), mSkin); gr.position.set(0.46, 1.6, 0); gr.rotation.z = 0.22; girl.add(gr);
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.085, 0.58, 8), mSkin); gl.position.set(-0.5, 1.98, 0.08); gl.rotation.z = 2.4; girl.add(gl);
+      const gh = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 10), mSkin); gh.position.y = 2.42; girl.add(gh);
+      const ght = new THREE.Mesh(new THREE.SphereGeometry(0.47, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), mHair); ght.position.set(0, 2.45, -0.02); girl.add(ght);
+      const ghb = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.78, 0.34), mHair); ghb.position.set(0, 2.18, -0.24); girl.add(ghb);
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.14), mPink); bow.position.set(0.24, 2.8, 0.1); bow.rotation.z = -0.35; girl.add(bow);
+      addEyes(girl, 2.42); cg.add(girl);
+      // Boy
+      const boy = new THREE.Group(); boy.position.set(1.95, 0, -0.55); addLegs(boy);
+      const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.46), mShort); shorts.position.y = 1.04; boy.add(shorts);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.1, 0.49), new THREE.MeshStandardMaterial({ color: 0x92400e })); belt.position.y = 1.29; boy.add(belt);
+      const bt = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.78, 0.48), whiteMat); bt.position.y = 1.68; boy.add(bt);
+      const bl = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.09, 0.6, 8), mSkin); bl.position.set(-0.48, 1.62, 0); bl.rotation.z = -0.22; boy.add(bl);
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.09, 0.6, 8), mSkin); br.position.set(0.52, 2.0, 0.08); br.rotation.z = -2.4; boy.add(br);
+      const bh = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), mSkin); bh.position.y = 2.46; boy.add(bh);
+      const bht = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), mHair); bht.position.set(0, 2.5, -0.04); boy.add(bht);
+      const bhb = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 0.24), mHair); bhb.position.set(0, 2.38, -0.28); boy.add(bhb);
+      addEyes(boy, 2.46); cg.add(boy);
+      // Standing Creators Signboard
+      const pMat = new THREE.MeshStandardMaterial({ color: 0x475569 });
+      [-1.45, 1.45].forEach((px) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.55, 0.12), pMat); leg.position.set(px, 0.85, 0.92); cg.add(leg); });
+      const sb = new THREE.Mesh(new THREE.BoxGeometry(3.65, 1.58, 0.14), pMat); sb.position.set(0, 1.05, 0.92); cg.add(sb);
+      const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 440;
+      const sctx = sc.getContext('2d');
+      sctx.fillStyle = '#fffdf7'; sctx.fillRect(0, 0, 1024, 440);
+      sctx.fillStyle = '#1e4d8c'; sctx.fillRect(0, 0, 1024, 128);
+      sctx.fillStyle = '#fcd34d'; sctx.fillRect(0, 124, 1024, 8);
+      sctx.strokeStyle = '#1e4d8c'; sctx.lineWidth = 14; sctx.strokeRect(7, 7, 1010, 426);
+      sctx.fillStyle = '#fcd34d'; sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+      sctx.font = 'bold 62px "Prompt", sans-serif'; sctx.fillText('ผู้จัดทำ', 512, 66);
+      sctx.fillStyle = '#ec4899'; sctx.beginPath(); sctx.arc(82, 224, 18, 0, Math.PI * 2); sctx.fill();
+      sctx.fillStyle = '#1f2937'; sctx.textAlign = 'left'; sctx.font = 'bold 46px "Prompt", sans-serif';
+      sctx.fillText('น.ส.กวินตรา ปองตี เลขที่ 14 ม.6/4', 120, 226, 870);
+      sctx.strokeStyle = 'rgba(30,77,140,0.16)'; sctx.lineWidth = 3; sctx.beginPath(); sctx.moveTo(80, 286); sctx.lineTo(944, 286); sctx.stroke();
+      sctx.fillStyle = '#2563eb'; sctx.beginPath(); sctx.arc(82, 348, 18, 0, Math.PI * 2); sctx.fill();
+      sctx.fillStyle = '#1f2937'; sctx.fillText('นายคมกริช ใจกล้า เลขที่ 6 ม.6/4', 120, 350, 870);
+      const sTex = new THREE.CanvasTexture(sc); sTex.colorSpace = THREE.SRGBColorSpace;
+      const sf = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 1.5), new THREE.MeshStandardMaterial({ map: sTex }));
+      sf.position.set(0, 1.05, 1.0); cg.add(sf);
+      const sBack = sf.clone(); sBack.rotation.y = Math.PI; sBack.position.z = 0.84; cg.add(sBack);
+      scene.add(cg);
+      addNightLight(hx, 3.8, 32.0, 22, 14);
     }
 
     // Lush trees, Flame trees (ต้นหางนกยูง), bushes & flowerbed gardens!

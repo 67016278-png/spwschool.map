@@ -16,6 +16,7 @@ export interface CampusTextureSet {
   building1Sign: THREE.CanvasTexture;
   domeSign: THREE.CanvasTexture;
   fieldMonument: THREE.CanvasTexture;
+  creatorsSign: THREE.CanvasTexture;
   grassGround: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   dispose: () => void;
@@ -492,6 +493,66 @@ function createFieldMonumentTexture(anisotropy: number): THREE.CanvasTexture {
   return finalizeTexture(canvas, anisotropy);
 }
 
+function createCreatorsSignTexture(anisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 440;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Soft warm cream card background with clean rounded border
+  ctx.fillStyle = '#fffdf7';
+  ctx.fillRect(0, 0, w, h);
+
+  // Header bar matching school blue & gold identity
+  ctx.fillStyle = '#1e4d8c';
+  ctx.fillRect(0, 0, w, 128);
+  ctx.fillStyle = '#fcd34d';
+  ctx.fillRect(0, 124, w, 8);
+
+  // Outer border frame
+  ctx.strokeStyle = '#1e4d8c';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, w - 14, h - 14);
+
+  // Title
+  ctx.fillStyle = '#fcd34d';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 62px "Prompt", "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('ผู้จัดทำ', w / 2, 66);
+
+  // Row 1: Female creator
+  ctx.fillStyle = '#ec4899';
+  ctx.beginPath();
+  ctx.arc(82, 224, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1f2937';
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 46px "Prompt", "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('น.ส.กวินตรา ปองตี เลขที่ 14 ม.6/4', 120, 226, w - 150);
+
+  // Subtle divider
+  ctx.strokeStyle = 'rgba(30, 77, 140, 0.16)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(80, 286);
+  ctx.lineTo(w - 80, 286);
+  ctx.stroke();
+
+  // Row 2: Male creator
+  ctx.fillStyle = '#2563eb';
+  ctx.beginPath();
+  ctx.arc(82, 348, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1f2937';
+  ctx.font = 'bold 46px "Prompt", "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('นายคมกริช ใจกล้า เลขที่ 6 ม.6/4', 120, 350, w - 150);
+
+  return finalizeTexture(canvas, anisotropy);
+}
+
 export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextureSet {
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -584,6 +645,7 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
   const building1Sign = createBuilding1FasciaTexture(anisotropy);
   const domeSign = createDomeSignTexture(anisotropy);
   const fieldMonument = createFieldMonumentTexture(anisotropy);
+  const creatorsSign = createCreatorsSignTexture(anisotropy);
   const contactShadow = createContactShadowTexture(anisotropy);
 
   return {
@@ -602,6 +664,7 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
     building1Sign,
     domeSign,
     fieldMonument,
+    creatorsSign,
     grassGround,
     contactShadow,
     dispose: () => {
@@ -621,6 +684,7 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
         building1Sign,
         domeSign,
         fieldMonument,
+        creatorsSign,
         grassGround,
         contactShadow,
       ].forEach((t) => t.dispose());

@@ -424,6 +424,26 @@ export const CAMPUS_LOCATIONS: CampusLocation[] = [
     showFloatingLabel: true,
     positionNote: 'ตรงแนวถนนหน้าอาคาร 2 เชื่อมถนนหลัก',
   },
+  {
+    id: 'creators',
+    name: 'ผู้จัดทำ (บ้านหลังคาสีน้ำตาล)',
+    shortName: 'ผู้จัดทำ',
+    category: 'facility',
+    categoryLabel: 'คณะผู้จัดทำ',
+    accentColor: '#854d0e',
+    position: [43.98, 0, 30.8],
+    labelHeight: 5.4,
+    cameraOffset: [0, 5.8, 12.5],
+    targetOffset: [0, 1.5, -1.6],
+    description:
+      'นักเรียนผู้จัดทำแผนที่ 3 มิติโรงเรียนสามพรานวิทยา ยืนต้อนรับพร้อมป้ายชื่ออยู่บริเวณหน้าบ้านหลังคาสีน้ำตาลฝั่งขวาของถนนสาธารณะใกล้ประตูทางออก',
+    highlights: [
+      'น.ส.กวินตรา ปองตี เลขที่ 14 ม.6/4',
+      'นายคมกริช ใจกล้า เลขที่ 6 ม.6/4',
+    ],
+    showFloatingLabel: true,
+    positionNote: 'หน้าบ้านหลังคาสีน้ำตาล (ฝั่งขวา)',
+  },
 ];
 
 export const LOCATION_BY_ID = Object.fromEntries(

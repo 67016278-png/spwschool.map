@@ -1393,7 +1393,7 @@ export function buildCampusScene(
   {
     const g = new THREE.Group();
     g.position.set(-29.4, 0, 1.5);
-    g.rotation.y = CAMPUS_AXIS_TILT;
+    g.rotation.y = 0;
 
     const w = 9.2;
     const d = 34.4;
@@ -2619,9 +2619,10 @@ export function buildCampusScene(
     [28.0, 22, 6.8, 7.0, 4.2, 3],
   ];
   neighborSpecs.forEach(([offsetX, z, w, d, h, cIdx]) => {
+    const isCreatorsHouse = cIdx === 6 && z === 25;
     const hg = new THREE.Group();
     hg.position.set(eastRoadCenterX(z) + offsetX, 0, z);
-    hg.rotation.y = (Math.random() - 0.5) * 0.08 + eastRoadAngle;
+    hg.rotation.y = isCreatorsHouse ? 0 : (Math.random() - 0.5) * 0.08 + eastRoadAngle;
     const hBody = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
     hBody.position.y = h / 2;
     hBody.castShadow = !isSoftwareGl;
@@ -2639,10 +2640,227 @@ export function buildCampusScene(
     hg.add(hRoof);
 
     const hw = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 1.0, 0.14)), matWindowWarm);
-    hw.position.set(0, h * 0.55, d / 2 + 0.05);
+    hw.position.set(isCreatorsHouse ? -2.2 : 0, h * 0.55, d / 2 + 0.05);
     hg.add(hw);
+
+    if (isCreatorsHouse) {
+      // Cozy wooden front door, porch canopy & side window facing the creators patio
+      const door = new THREE.Mesh(
+        track(new THREE.BoxGeometry(1.3, 2.2, 0.14)),
+        track(makeLowPoly(0x6e472f, 0.85, 0.02)),
+      );
+      door.position.set(0, 1.1, d / 2 + 0.05);
+      hg.add(door);
+      const canopy = new THREE.Mesh(
+        track(new THREE.BoxGeometry(2.2, 0.14, 0.9)),
+        track(makeLowPoly(0x854d0e, 0.72, 0.04)),
+      );
+      canopy.position.set(0, 2.38, d / 2 + 0.4);
+      canopy.rotation.x = 0.18;
+      hg.add(canopy);
+      const hw2 = hw.clone();
+      hw2.position.set(2.2, h * 0.55, d / 2 + 0.05);
+      hg.add(hw2);
+    }
     scene.add(hg);
   });
+
+  // --- CREATORS DIORAMA / ผู้จัดทำ (Girl & Boy students standing in front of the brown-roofed house!) ---
+  {
+    const g = new THREE.Group();
+    const cx = eastRoadCenterX(25) + 16.5;
+    g.position.set(cx, 0, 30.8);
+
+    addContactShadow(g, 7.2, 4.8);
+
+    // Neat paved front garden patio
+    const patio = new THREE.Mesh(
+      track(new THREE.BoxGeometry(6.6, 0.16, 4.0)),
+      track(makeStandard(0xe6dfd3, 0.88, 0.0)),
+    );
+    patio.position.y = 0.08;
+    patio.receiveShadow = true;
+    g.add(patio);
+
+    const matSkin = track(makeLowPoly(0xffd7ba, 0.78, 0.0));
+    const matHair = track(makeLowPoly(0x1f1b24, 0.82, 0.0));
+    const matUniformWhite = track(makeLowPoly(0xf8fafc, 0.76, 0.0));
+    const matNavy = track(makeLowPoly(0x1e3a8a, 0.74, 0.04));
+    const matBlackShort = track(makeLowPoly(0x1f2937, 0.78, 0.04));
+    const matShoe = track(makeLowPoly(0x111827, 0.65, 0.1));
+    const matBowPink = track(makeLowPoly(0xec4899, 0.68, 0.04));
+    const matBlush = track(makeLowPoly(0xfda4af, 0.82, 0.0));
+    const matBelt = track(makeLowPoly(0x92400e, 0.75, 0.05));
+    const matGold = track(makeStandard(0xf59e0b, 0.35, 0.65));
+
+    const addFace = (parent: THREE.Group, headY: number) => {
+      [-0.14, 0.14].forEach((ex) => {
+        const eye = new THREE.Mesh(track(new THREE.SphereGeometry(0.048, 6, 6)), matShoe);
+        eye.position.set(ex, headY + 0.04, 0.41);
+        parent.add(eye);
+      });
+      [-0.24, 0.24].forEach((bx) => {
+        const blush = new THREE.Mesh(track(new THREE.SphereGeometry(0.055, 6, 6)), matBlush);
+        blush.scale.set(1.2, 0.65, 0.4);
+        blush.position.set(bx, headY - 0.08, 0.39);
+        parent.add(blush);
+      });
+      const smile = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.035, 0.04)), matBowPink);
+      smile.position.set(0, headY - 0.13, 0.42);
+      parent.add(smile);
+    };
+
+    const addStudentLegs = (parent: THREE.Group) => {
+      [-0.16, 0.16].forEach((lx) => {
+        const shoe = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.14, 0.34)), matShoe);
+        shoe.position.set(lx, 0.23, 0.05);
+        shoe.castShadow = true;
+        parent.add(shoe);
+        const sock = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.095, 0.18, 8)), matUniformWhite);
+        sock.position.set(lx, 0.39, 0);
+        parent.add(sock);
+        const leg = new THREE.Mesh(track(new THREE.CylinderGeometry(0.09, 0.09, 0.38, 8)), matSkin);
+        leg.position.set(lx, 0.66, 0);
+        leg.castShadow = true;
+        parent.add(leg);
+      });
+    };
+
+    // --- Girl Student: น.ส.กวินตรา ปองตี เลขที่ 14 ม.6/4 ---
+    const girl = new THREE.Group();
+    girl.position.set(-1.95, 0, -0.55);
+    addStudentLegs(girl);
+    // Navy pleated skirt
+    const skirt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.52, 0.62, 12)), matNavy);
+    skirt.position.y = 1.06;
+    skirt.castShadow = true;
+    girl.add(skirt);
+    // Crisp white student blouse
+    const gTorso = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.72, 0.44)), matUniformWhite);
+    gTorso.position.y = 1.66;
+    gTorso.castShadow = true;
+    girl.add(gTorso);
+    // Navy school ribbon bow
+    const ribbon = new THREE.Mesh(track(new THREE.BoxGeometry(0.26, 0.14, 0.08)), matNavy);
+    ribbon.position.set(0, 1.88, 0.24);
+    girl.add(ribbon);
+    // Arms (left arm gently waving upward!)
+    const gArmR = new THREE.Mesh(track(new THREE.CylinderGeometry(0.09, 0.085, 0.58, 8)), matSkin);
+    gArmR.position.set(0.46, 1.6, 0);
+    gArmR.rotation.z = 0.22;
+    girl.add(gArmR);
+    const gArmL = new THREE.Mesh(track(new THREE.CylinderGeometry(0.09, 0.085, 0.58, 8)), matSkin);
+    gArmL.position.set(-0.5, 1.98, 0.08);
+    gArmL.rotation.z = 2.4;
+    girl.add(gArmL);
+    // Head + long black hair + cute pink bow
+    const gHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.44, 12, 10)), matSkin);
+    gHead.position.y = 2.42;
+    gHead.castShadow = true;
+    girl.add(gHead);
+    const gHairTop = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.47, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      matHair,
+    );
+    gHairTop.position.set(0, 2.45, -0.02);
+    girl.add(gHairTop);
+    const gHairBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.78, 0.34)), matHair);
+    gHairBack.position.set(0, 2.18, -0.24);
+    gHairBack.castShadow = true;
+    girl.add(gHairBack);
+    const hairBow = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.14, 0.14)), matBowPink);
+    hairBow.position.set(0.24, 2.8, 0.1);
+    hairBow.rotation.z = -0.35;
+    girl.add(hairBow);
+    addFace(girl, 2.42);
+    g.add(girl);
+
+    // --- Boy Student: นายคมกริช ใจกล้า เลขที่ 6 ม.6/4 ---
+    const boy = new THREE.Group();
+    boy.position.set(1.95, 0, -0.55);
+    addStudentLegs(boy);
+    // Thai high school black student shorts + belt & gold buckle
+    const shorts = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.52, 0.46)), matBlackShort);
+    shorts.position.y = 1.04;
+    shorts.castShadow = true;
+    boy.add(shorts);
+    const belt = new THREE.Mesh(track(new THREE.BoxGeometry(0.71, 0.1, 0.49)), matBelt);
+    belt.position.y = 1.29;
+    boy.add(belt);
+    const buckle = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.11, 0.06)), matGold);
+    buckle.position.set(0, 1.29, 0.26);
+    boy.add(buckle);
+    // Crisp white student shirt
+    const bTorso = new THREE.Mesh(track(new THREE.BoxGeometry(0.74, 0.78, 0.48)), matUniformWhite);
+    bTorso.position.y = 1.68;
+    bTorso.castShadow = true;
+    boy.add(bTorso);
+    const collar = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.08, 0.08)), matNavy);
+    collar.position.set(0.2, 1.78, 0.25);
+    boy.add(collar);
+    // Arms (right arm waving happily!)
+    const bArmL = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.09, 0.6, 8)), matSkin);
+    bArmL.position.set(-0.48, 1.62, 0);
+    bArmL.rotation.z = -0.22;
+    boy.add(bArmL);
+    const bArmR = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.09, 0.6, 8)), matSkin);
+    bArmR.position.set(0.52, 2.0, 0.08);
+    bArmR.rotation.z = -2.4;
+    boy.add(bArmR);
+    // Head + neat short dark hair
+    const bHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.45, 12, 10)), matSkin);
+    bHead.position.y = 2.46;
+    bHead.castShadow = true;
+    boy.add(bHead);
+    const bHair = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.48, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.52)),
+      matHair,
+    );
+    bHair.position.set(0, 2.5, -0.04);
+    boy.add(bHair);
+    const bHairBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.72, 0.34, 0.24)), matHair);
+    bHairBack.position.set(0, 2.38, -0.28);
+    boy.add(bHairBack);
+    addFace(boy, 2.46);
+    g.add(boy);
+
+    // Standing Easel Signboard displaying BOTH names clearly right in front between the students!
+    const postMat = track(makeStandard(0x475569, 0.5, 0.4));
+    [-1.45, 1.45].forEach((px) => {
+      const leg = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 1.55, 0.12)), postMat);
+      leg.position.set(px, 0.85, 0.92);
+      leg.castShadow = true;
+      g.add(leg);
+    });
+    const signBack = new THREE.Mesh(track(new THREE.BoxGeometry(3.65, 1.58, 0.14)), postMat);
+    signBack.position.set(0, 1.05, 0.92);
+    signBack.castShadow = true;
+    g.add(signBack);
+    const signMat = track(
+      makeStandard(0xffffff, 0.45, 0.05, { map: textures.creatorsSign }),
+    );
+    const signF = new THREE.Mesh(track(new THREE.PlaneGeometry(3.52, 1.5)), signMat);
+    signF.position.set(0, 1.05, 1.0);
+    g.add(signF);
+    const signB = signF.clone();
+    signB.rotation.y = Math.PI;
+    signB.position.z = 0.84;
+    g.add(signB);
+
+    // Cute flanking flower pots on patio corners + gentle night light
+    [-2.85, 2.85].forEach((fx) => {
+      const pot = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.2, 0.34, 8)), track(makeLowPoly(0xc2410c, 0.82, 0.0)));
+      pot.position.set(fx, 0.32, 1.45);
+      g.add(pot);
+      const plant = new THREE.Mesh(track(new THREE.IcosahedronGeometry(0.32, 0)), track(makeLowPoly(0x47a846, 0.9, 0.0)));
+      plant.position.set(fx, 0.65, 1.45);
+      plant.castShadow = true;
+      g.add(plant);
+    });
+    addNightLight(cx, 3.8, 32.0, 0xffe6a8, 22, 14);
+
+    registerLocation('creators', g);
+  }
 
   // --- INSTANCED LOW-POLY TREES (Campus & Surrounding Greenery!) ---
   const treeCoords: [number, number, number][] = []; // [x, z, scale]
@@ -2927,6 +3145,7 @@ export function buildCampusScene(
       'yellow-buildings': 14,
       'gate-in': 7,
       'gate-out': 6.5,
+      creators: 5.5,
     };
     const r = radiusMap[id] ?? 10;
     highlightRing.position.set(loc.position[0], 0.28, loc.position[2]);
