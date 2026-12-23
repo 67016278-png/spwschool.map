@@ -13,6 +13,9 @@ export interface CampusTextureSet {
   exitSign: THREE.CanvasTexture;
   musicHomeEcSign: THREE.CanvasTexture;
   ruamjaiSign: THREE.CanvasTexture;
+  building1Sign: THREE.CanvasTexture;
+  domeSign: THREE.CanvasTexture;
+  fieldMonument: THREE.CanvasTexture;
   grassGround: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   dispose: () => void;
@@ -353,6 +356,55 @@ function createSignTexture(
   return finalizeTexture(canvas, anisotropy);
 }
 
+function createDomeSignTexture(anisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Light warm cream/pale yellow signboard matching reference photo
+  ctx.fillStyle = '#f6edc0';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#d6bf77';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+
+  // Subtle dark border shadow + bold red Thai lettering
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 74px "Prompt", "Tahoma", sans-serif';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#5c1414';
+  ctx.strokeText('โดม พระธรรมวชิรานุวัตร', w / 2, h * 0.44, w - 56);
+  ctx.fillStyle = '#c82333';
+  ctx.fillText('โดม พระธรรมวชิรานุวัตร', w / 2, h * 0.44, w - 56);
+
+  ctx.font = 'bold 34px "Prompt", "Tahoma", sans-serif';
+  ctx.fillStyle = '#9e1c24';
+  ctx.fillText('(แย้ม กิตฺตินฺธโร)', w / 2, h * 0.8, w - 80);
+
+  return finalizeTexture(canvas, anisotropy);
+}
+
+function createBuilding1FasciaTexture(anisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#e6a6ba';
+  ctx.fillRect(0, 0, w, h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 46px "Prompt", "Tahoma", sans-serif';
+  ctx.fillStyle = '#1f2937';
+  ctx.fillText('อาคารเฉลิมพระเกียรติ ๖ รอบ พระชนมพรรษา', w / 2, h * 0.52, w - 40);
+  return finalizeTexture(canvas, anisotropy);
+}
+
 function createContactShadowTexture(anisotropy: number): THREE.CanvasTexture {
   const s = 128;
   const canvas = document.createElement('canvas');
@@ -365,6 +417,78 @@ function createContactShadowTexture(anisotropy: number): THREE.CanvasTexture {
   grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, s, s);
+  return finalizeTexture(canvas, anisotropy);
+}
+
+function createFieldMonumentTexture(anisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // White/cool-concrete base face
+  ctx.fillStyle = '#e8edf2';
+  ctx.fillRect(0, 0, w, h);
+
+  // Red & white sunburst rays radiating outward from bottom center (matching Photo 2!)
+  const ox = w / 2;
+  const oy = h - 18;
+  const rayColor = '#be3144';
+  const rayAngles: [number, number][] = [
+    [Math.PI * 0.94, Math.PI * 1.0],
+    [Math.PI * 0.80, Math.PI * 0.88],
+    [Math.PI * 0.66, Math.PI * 0.74],
+    [Math.PI * 0.26, Math.PI * 0.34],
+    [Math.PI * 0.12, Math.PI * 0.20],
+    [Math.PI * 0.0, Math.PI * 0.06],
+  ];
+  ctx.fillStyle = rayColor;
+  for (const [a0, a1] of rayAngles) {
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(ox + Math.cos(a0) * w * 0.78, oy - Math.sin(a0) * w * 0.78);
+    ctx.lineTo(ox + Math.cos(a1) * w * 0.78, oy - Math.sin(a1) * w * 0.78);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft golden-yellow shield/pentagon crest centered above origin
+  ctx.beginPath();
+  ctx.moveTo(ox - 178, 28);
+  ctx.lineTo(ox + 178, 28);
+  ctx.lineTo(ox + 178, 178);
+  ctx.quadraticCurveTo(ox + 132, 290, ox, oy);
+  ctx.quadraticCurveTo(ox - 132, 290, ox - 178, 178);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 28, 0, oy);
+  grad.addColorStop(0, '#dbd264');
+  grad.addColorStop(1, '#ede27e');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = rayColor;
+  ctx.stroke();
+
+  // Subtle interlocking rings inside the yellow crest (matching Photo 2!)
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#5c584e';
+  const ringCount = 6;
+  const startX = ox - 110;
+  for (let i = 0; i < ringCount; i++) {
+    const rx = startX + i * 44;
+    const ry = 188 + (i === 0 || i === 5 ? -10 : 8);
+    ctx.beginPath();
+    ctx.arc(rx, ry, 28, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Outer red border coping frame
+  ctx.strokeStyle = rayColor;
+  ctx.lineWidth = 16;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+
   return finalizeTexture(canvas, anisotropy);
 }
 
@@ -457,6 +581,9 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
     '#ffffff',
     anisotropy,
   );
+  const building1Sign = createBuilding1FasciaTexture(anisotropy);
+  const domeSign = createDomeSignTexture(anisotropy);
+  const fieldMonument = createFieldMonumentTexture(anisotropy);
   const contactShadow = createContactShadowTexture(anisotropy);
 
   return {
@@ -472,6 +599,9 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
     exitSign,
     musicHomeEcSign,
     ruamjaiSign,
+    building1Sign,
+    domeSign,
+    fieldMonument,
     grassGround,
     contactShadow,
     dispose: () => {
@@ -488,6 +618,9 @@ export function createCampusTextures(renderer: THREE.WebGLRenderer): CampusTextu
         exitSign,
         musicHomeEcSign,
         ruamjaiSign,
+        building1Sign,
+        domeSign,
+        fieldMonument,
         grassGround,
         contactShadow,
       ].forEach((t) => t.dispose());

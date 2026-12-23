@@ -519,8 +519,8 @@ export function buildCampusScene(
   // Smooth concrete connector pads at the 4 corners & Gate spurs
   addGroundPad(6.5, 6.5, -21.2, -28.0, 0, 0xd6d2c9, 0.095);
   addGroundPad(6.5, 6.5, -21.2, 22.4, 0, 0xd6d2c9, 0.095);
-  addGroundPad(6.5, 6.5, 22.2, 22.2, 0, 0xd6d2c9, 0.095);
-  addGroundPad(6.2, 7.6, 22.5, 25.4, eastRoadAngle, 0xd6d2c9, 0.095);
+  addGroundPad(6.2, 6.2, 21.8, 22.2, 0, 0xd6d2c9, 0.095);
+  addGroundPad(8.6, 5.2, 24.4, 23.35, SOUTH_EDGE_TILT, 0xd6d2c9, 0.095);
   addGroundPad(9.6, 6.2, 25.4, -29.2, eastRoadAngle, 0xd6d2c9, 0.095);
   // Subtle pedestrian concrete apron directly under Ruamjai & 4 Cheering Stands
   addGroundPad(4.4, 28.5, -16.0, -11.6, 0, 0xd1cbc0, 0.06);
@@ -748,14 +748,14 @@ export function buildCampusScene(
   };
   // North perimeter wall (behind Canteen, Connector Wing & Building 1)
   addFenceWall(83.0, -11.8, -44.2, SOUTH_EDGE_TILT);
-  // South perimeter wall (behind Building 2 & yellow wings)
-  addFenceWall(75.0, -16.0, 33.8, SOUTH_EDGE_TILT);
+  // South perimeter wall (behind Building 2, compact restroom & yellow wings)
+  addFenceWall(75.0, -16.0, 34.0, SOUTH_EDGE_TILT);
   // West perimeter wall (behind yellow buildings, auxiliary sheds & twin Canteens)
   addFenceWall(78.4, -53.4, -5.2, Math.PI / 2);
-  // East perimeter wall: North corner stub -> gap for Entrance Gate (-29.2) -> main middle wall -> gap for Exit Gate (27.6) -> South corner stub
+  // East perimeter wall: North corner stub -> gap for Entrance Gate (-29.2) -> main middle wall -> gap for Exit Gate (23.35 aligned with South Concrete Road) -> South corner stub
   addFenceWall(9.0, eastRoadCenterX(-39.6) - 4.8, -39.6, Math.PI / 2 + eastRoadAngle);
-  addFenceWall(48.6, eastRoadCenterX(1.0) - 4.8, 1.0, Math.PI / 2 + eastRoadAngle);
-  addFenceWall(4.2, eastRoadCenterX(33.4) - 4.8, 33.4, Math.PI / 2 + eastRoadAngle);
+  addFenceWall(43.35, eastRoadCenterX(-1.62) - 4.8, -1.62, Math.PI / 2 + eastRoadAngle);
+  addFenceWall(8.9, eastRoadCenterX(31.25) - 4.8, 31.25, Math.PI / 2 + eastRoadAngle);
 
   // --- 1. FOOTBALL FIELD (Center of School!) ---
   {
@@ -875,6 +875,102 @@ export function buildCampusScene(
     registerLocation('football', g, turf);
   }
 
+  // --- 1b. CEREMONIAL STEPPED FIELD MONUMENT / แท่นคบเพลิงริมสนามฟุตบอล (Centered flush on East edge of football field!) ---
+  {
+    const g = new THREE.Group();
+    // Exact halfway line & East border of football field (4.4, -8.4, fieldW=32.8, rotY=-0.018): flush with sideline, clear of road (22.0)
+    g.position.set(21.22, 0, -8.1);
+    g.rotation.y = -Math.PI / 2 + SOUTH_EDGE_TILT * 0.4;
+
+    addContactShadow(g, 8.6, 2.0);
+
+    // Concrete footing strip grounding the entire monument
+    const footing = new THREE.Mesh(
+      track(new THREE.BoxGeometry(8.0, 0.16, 1.02)),
+      matConcrete,
+    );
+    footing.position.y = 0.08;
+    footing.receiveShadow = true;
+    g.add(footing);
+
+    // 3-tier symmetrical stepped silhouette (exact match to Photo 2!)
+    const totalW = 7.6;
+    const totalH = 2.85;
+    const depth = 0.66;
+    const mShape = new THREE.Shape();
+    mShape.moveTo(-3.8, 0);
+    mShape.lineTo(3.8, 0);
+    mShape.lineTo(3.8, 1.05);
+    mShape.lineTo(2.6, 1.05);
+    mShape.lineTo(2.6, 1.72);
+    mShape.lineTo(1.42, 1.72);
+    mShape.lineTo(1.42, 2.85);
+    mShape.lineTo(-1.42, 2.85);
+    mShape.lineTo(-1.42, 1.72);
+    mShape.lineTo(-2.6, 1.72);
+    mShape.lineTo(-2.6, 1.05);
+    mShape.lineTo(-3.8, 1.05);
+    mShape.closePath();
+
+    const bodyGeo = track(new THREE.ExtrudeGeometry(mShape, { depth, bevelEnabled: false }));
+    bodyGeo.translate(0, 0, -depth / 2);
+    const bodyMesh = new THREE.Mesh(bodyGeo, track(makeStandard(0xe6e2da, 0.85, 0.02)));
+    bodyMesh.position.y = 0.16;
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    g.add(bodyMesh);
+
+    // Exact UV-normalized front mural face displaying the red-white sunburst + yellow crest + interlocking rings
+    const faceGeo = track(new THREE.ShapeGeometry(mShape));
+    const uvAttr = faceGeo.attributes.uv;
+    const posAttr = faceGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const px = posAttr.getX(i);
+      const py = posAttr.getY(i);
+      uvAttr.setXY(i, (px + totalW / 2) / totalW, py / totalH);
+    }
+    uvAttr.needsUpdate = true;
+    const faceMat = track(
+      makeStandard(0xffffff, 0.72, 0.04, { map: textures.fieldMonument }),
+    );
+    const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+    faceMesh.position.set(0, 0.16, depth / 2 + 0.015);
+    g.add(faceMesh);
+
+    // Crisp red concrete coping ledges capping each stepped tier
+    const copingMat = track(makeStandard(0xbe3144, 0.72, 0.05));
+    const addCoping = (cx: number, cy: number, cw: number) => {
+      const cap = new THREE.Mesh(track(new THREE.BoxGeometry(cw, 0.09, depth + 0.12)), copingMat);
+      cap.position.set(cx, 0.16 + cy, 0);
+      cap.castShadow = true;
+      g.add(cap);
+    };
+    addCoping(-3.2, 1.05, 1.24);
+    addCoping(3.2, 1.05, 1.24);
+    addCoping(-2.01, 1.72, 1.22);
+    addCoping(2.01, 1.72, 1.22);
+    addCoping(0, 2.85, 2.98);
+
+    // Dark flared ceremonial cauldron/urn (กระถางคบเพลิง) mounted centered on top tier
+    const urnMat = track(makeStandard(0x272a2e, 0.45, 0.55));
+    const urnBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 0.14, 0.56)), urnMat);
+    urnBase.position.set(0, 0.16 + 2.96, 0);
+    g.add(urnBase);
+    const urnNeck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.34, 0.28, 8)), urnMat);
+    urnNeck.position.set(0, 0.16 + 3.16, 0);
+    urnNeck.castShadow = true;
+    g.add(urnNeck);
+    const urnBowl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.46, 0.24, 0.46, 8)), urnMat);
+    urnBowl.position.set(0, 0.16 + 3.5, 0);
+    urnBowl.castShadow = true;
+    g.add(urnBowl);
+    const urnRim = new THREE.Mesh(track(new THREE.CylinderGeometry(0.5, 0.48, 0.08, 8)), urnMat);
+    urnRim.position.set(0, 0.16 + 3.74, 0);
+    g.add(urnRim);
+
+    registerLocation('field-monument', g);
+  }
+
   // --- 2. BUILDING 1 (Top center, North side of Concrete Entrance Road — Flagpole moved inside Dome!) ---
   let flagMesh: THREE.Mesh | null = null;
   let flagBasePos: Float32Array | null = null;
@@ -928,6 +1024,14 @@ export function buildCampusScene(
       fin.position.set(i * 2.45, h / 2, d / 2 + 0.2);
       g.add(fin);
     }
+
+    // Fascia signboard "อาคารเฉลิมพระเกียรติ ๖ รอบ พระชนมพรรษา" on South balcony matching Photo 3!
+    const b1SignMat = track(
+      makeStandard(0xffffff, 0.58, 0.04, { map: textures.building1Sign }),
+    );
+    const b1Sign = new THREE.Mesh(track(new THREE.PlaneGeometry(18.0, 1.05)), b1SignMat);
+    b1Sign.position.set(0, 4.18, d / 2 + 0.72);
+    g.add(b1Sign);
 
     // Central ground entrance portico facing North Internal Road
     const portico = new THREE.Mesh(track(new THREE.BoxGeometry(5.6, 2.5, 1.4)), matTeal);
@@ -1285,7 +1389,7 @@ export function buildCampusScene(
     registerLocation('skybridge', g);
   }
 
-  // --- 5. BUILDING 3 (Long vertical RED-roofed building left of West Internal Road & Stands!) ---
+  // --- 5. BUILDING 3 (Light warm orange-yellow facade matching Photo 2!) ---
   {
     const g = new THREE.Group();
     g.position.set(-29.4, 0, 1.5);
@@ -1296,14 +1400,19 @@ export function buildCampusScene(
     const h = 6.8;
     addContactShadow(g, w + 4, d + 4);
 
-    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    // Bright soft cream-yellow walls + light warm orange balcony bands (matching real Building 3 Photo 2!)
+    const matB3Wall = track(makeStandard(0xf6e29c, 0.84, 0.02));
+    const matB3OrangeBand = track(makeStandard(0xe39b5e, 0.72, 0.04));
+    const matB3Roof = track(makeStandard(0xd26a5b, 0.64, 0.08));
+
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matB3Wall);
     body.position.y = h / 2;
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
 
-    // Tall vibrant RED gable roof oriented vertically along Z!
-    const roof = createGableRoof(w + 1.8, 3.0, d + 1.8, matRoofRed, false);
+    // Softened warm coral-terracotta gable roof oriented vertically along Z!
+    const roof = createGableRoof(w + 1.8, 3.0, d + 1.8, matB3Roof, false);
     roof.position.y = h;
     g.add(roof);
 
@@ -1312,9 +1421,9 @@ export function buildCampusScene(
     ridge.position.y = h + 3.0;
     g.add(ridge);
 
-    // Balcony bands & classroom windows along both East (+X, facing field) and West (-X)
+    // Light warm orange balcony bands & classroom windows along both East (+X, facing field) and West (-X)
     for (let f = 0; f < 3; f++) {
-      const bandE = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 0.5, d + 0.2)), matCoralBand);
+      const bandE = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 0.5, d + 0.2)), matB3OrangeBand);
       bandE.position.set(w / 2 + 0.2, f * 2.15 + 1.85, 0);
       g.add(bandE);
       const bandW = bandE.clone();
@@ -1713,6 +1822,39 @@ export function buildCampusScene(
     beamS.position.z = d / 2 - 0.55;
     g.add(beamS);
 
+    // Mounted Dome Signboard "โดม พระธรรมวชิรานุวัตร" directly beneath front North beam facing Football Field (Photo 1!)
+    {
+      const signW = 13.6;
+      const signH = 2.15;
+      const signY = 3.5;
+      const signZ = -d / 2 + 0.16;
+      const signBacking = new THREE.Mesh(
+        track(new THREE.BoxGeometry(signW + 0.24, signH + 0.2, 0.22)),
+        track(makeStandard(0xe6d39c, 0.65, 0.05)),
+      );
+      signBacking.position.set(0, signY, signZ + 0.08);
+      signBacking.castShadow = true;
+      g.add(signBacking);
+
+      const dSignMat = track(
+        makeStandard(0xffffff, 0.5, 0.04, { map: textures.domeSign }),
+      );
+      const signFront = new THREE.Mesh(track(new THREE.PlaneGeometry(signW, signH)), dSignMat);
+      signFront.position.set(0, signY, signZ - 0.04);
+      signFront.rotation.y = Math.PI; // Face North toward Football Field!
+      g.add(signFront);
+
+      // Steel hanger brackets bolting the sign securely up into the North eaves beam (never floating!)
+      [-5.2, -1.8, 1.8, 5.2].forEach((bx) => {
+        const hanger = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.14, 0.9, 0.18)),
+          matDarkTrim,
+        );
+        hanger.position.set(bx, columnH - 0.15, signZ + 0.22);
+        g.add(hanger);
+      });
+    }
+
     // Basketball hoops at West & East ends of the dome court
     [-w / 2 + 2.8, w / 2 - 2.8].forEach((hx, idx) => {
       const dir = idx === 0 ? 1 : -1;
@@ -1787,22 +1929,24 @@ export function buildCampusScene(
     const h = 7.4;
     addContactShadow(g, w + 4, d + 4);
 
-    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
+    // Match Building 1 tone: White walls + pastel pink horizontal balcony bands (keeping roof & shape unchanged!)
+    const matB2PinkTrim = track(makeStandard(0xe6a6ba, 0.72, 0.04));
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matWhiteWall);
     body.position.y = h / 2;
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
 
-    // Classic terracotta-red hipped roof stretching across the entire bottom edge!
-    const roof = createHippedRoof(w + 1.8, 2.75, d + 1.9, 2.6, matRoofTerracotta);
+    // Dark slate-grey hipped roof matching Building 1 (อาคารเฉลิมพระเกียรติ ๖ รอบ พระชนมพรรษา)
+    const roof = createHippedRoof(w + 1.8, 2.75, d + 1.9, 2.6, matRoofDarkMetal);
     roof.position.y = h;
     g.add(roof);
 
-    // 3 horizontal warm terracotta corridor bands facing both North & South
+    // 3 horizontal pastel pink corridor bands facing both North & South (matching Building 1!)
     for (let f = 0; f < 3; f++) {
       const bandS = new THREE.Mesh(
         track(new THREE.BoxGeometry(w + 0.4, 0.56, 0.72)),
-        matTerracottaBand,
+        matB2PinkTrim,
       );
       bandS.position.set(0, f * 2.3 + 2.0, d / 2 + 0.2);
       bandS.castShadow = true;
@@ -1840,6 +1984,323 @@ export function buildCampusScene(
 
     addNightLight(-8.5, 6.2, 22.8, 0xffd27a, 32, 28);
     registerLocation('building2', g);
+  }
+
+  // --- 8b. SMALL STANDALONE SCHOOL RESTROOM / ห้องน้ำ (Moved to East rear behind Building 2 near Exit Gate!) ---
+  {
+    const g = new THREE.Group();
+    // Derived from Building 2 (-8.5, 29.0, rotY = -0.045) at local (+15.8, +4.38) inside red circle of Photo 1
+    g.position.set(7.08, 0, 34.09);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const rw = 6.2;
+    const rd = 1.24;
+    const rh = 2.48;
+    addContactShadow(g, rw + 1.4, rd + 1.2);
+
+    // Raised concrete plinth foundation separating it neatly from the ground
+    const slab = new THREE.Mesh(
+      track(new THREE.BoxGeometry(rw + 0.45, 0.18, rd + 0.28)),
+      matConcrete,
+    );
+    slab.position.y = 0.09;
+    slab.receiveShadow = true;
+    g.add(slab);
+
+    // Distinct small standalone cream-white restroom building block
+    const body = new THREE.Mesh(
+      track(new THREE.BoxGeometry(rw, rh, rd)),
+      matWhiteWall,
+    );
+    body.position.y = rh / 2 + 0.16;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // Corner concrete pilasters & pastel pink dado band matching Building 1 & Building 2
+    const stripeMat = track(makeStandard(0xe6a6ba, 0.72, 0.04));
+    const stripe = new THREE.Mesh(
+      track(new THREE.BoxGeometry(rw + 0.06, 0.22, rd + 0.06)),
+      stripeMat,
+    );
+    stripe.position.y = 1.08;
+    g.add(stripe);
+    [-rw / 2 + 0.12, 0, rw / 2 - 0.12].forEach((px) => {
+      const pilaster = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.24, rh, rd + 0.1)),
+        matWhiteWall,
+      );
+      pilaster.position.set(px, rh / 2 + 0.16, 0);
+      g.add(pilaster);
+    });
+
+    // Dark-grey hipped roof with overhanging eaves (matching Building 1 & Building 2!)
+    const rRoof = createHippedRoof(rw + 0.65, 0.78, rd + 0.56, 1.8, matRoofDarkMetal);
+    rRoof.position.y = rh + 0.16;
+    g.add(rRoof);
+
+    // Two distinct school restroom doors (Male: soft blue / Female: soft pink) with canopy & handles
+    const matDoorFrame = track(makeStandard(0x475569, 0.6, 0.2));
+    const matDoorMale = track(makeStandard(0x3b82f6, 0.62, 0.08));
+    const matDoorFemale = track(makeStandard(0xec4899, 0.62, 0.08));
+    const matHandle = track(makeStandard(0xf59e0b, 0.32, 0.7));
+    const matVent = track(makeStandard(0x334155, 0.7, 0.2));
+
+    const addDoor = (dx: number, doorMat: THREE.MeshStandardMaterial) => {
+      const frame = new THREE.Mesh(track(new THREE.BoxGeometry(0.96, 1.62, 0.08)), matDoorFrame);
+      frame.position.set(dx, 0.99, rd / 2 + 0.03);
+      g.add(frame);
+      const leaf = new THREE.Mesh(track(new THREE.BoxGeometry(0.82, 1.48, 0.06)), doorMat);
+      leaf.position.set(dx, 0.97, rd / 2 + 0.06);
+      g.add(leaf);
+      const knob = new THREE.Mesh(track(new THREE.SphereGeometry(0.055, 6, 6)), matHandle);
+      knob.position.set(dx + 0.25, 0.93, rd / 2 + 0.1);
+      g.add(knob);
+    };
+    addDoor(-1.42, matDoorMale);
+    addDoor(1.42, matDoorFemale);
+
+    // Upper horizontal louver ventilation windows (ช่องระบายอากาศ) along rear, front top, and both sides
+    [-2.3, -0.58, 0.58, 2.3].forEach((vx) => {
+      const ventRear = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.28, 0.06)), matVent);
+      ventRear.position.set(vx, 2.24, rd / 2 + 0.03);
+      g.add(ventRear);
+      [-0.07, 0.0, 0.07].forEach((ly) => {
+        const slat = new THREE.Mesh(track(new THREE.BoxGeometry(0.78, 0.03, 0.08)), matWhiteWall);
+        slat.position.set(vx, 2.24 + ly, rd / 2 + 0.045);
+        g.add(slat);
+      });
+    });
+    [-1, 1].forEach((side) => {
+      const sVent = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.28, 0.72)), matVent);
+      sVent.position.set(side * (rw / 2 + 0.03), 2.22, 0);
+      g.add(sVent);
+    });
+
+    // Continuous dark-metal awning lip shading the two doors
+    const lip = new THREE.Mesh(track(new THREE.BoxGeometry(4.3, 0.08, 0.36)), matRoofDarkMetal);
+    lip.position.set(0, 1.88, rd / 2 + 0.18);
+    lip.rotation.x = 0.22;
+    g.add(lip);
+
+    // Small warm exterior lamp centered above doorway
+    const rLamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.09, 6, 6)), matLampBulb);
+    rLamp.position.set(0, 2.1, rd / 2 + 0.13);
+    g.add(rLamp);
+
+    registerLocation('restroom', g);
+  }
+
+  // --- 8c. ENCLOSED LOW-POLY WATER STORAGE BUILDING / อาคารเก็บน้ำ (Moved to SW open corner beside Building 2, red circle of Photo 3!) ---
+  {
+    const g = new THREE.Group();
+    // Placed in the open SW corner inside fences (West of Building 2 at -36.1, South of yellow wing at 18.0)
+    g.position.set(-44.6, 0, 26.8);
+    g.rotation.y = SOUTH_EDGE_TILT;
+
+    const padW = 8.4;
+    const padD = 6.2;
+    addContactShadow(g, padW + 1.6, padD + 1.4);
+
+    // Grounded concrete foundation slab & subtle stepped perimeter curb
+    const pad = new THREE.Mesh(
+      track(new THREE.BoxGeometry(padW, 0.22, padD)),
+      matConcrete,
+    );
+    pad.position.y = 0.11;
+    pad.receiveShadow = true;
+    g.add(pad);
+
+    // Real enclosed Low-Poly Water Storage Building (walls + hipped roof + doors + vents)
+    const bw = 5.4;
+    const bd = 4.4;
+    const bh = 3.2;
+    const bx = -1.05;
+
+    const matWaterBlue = track(makeStandard(0x0284c7, 0.38, 0.14));
+    const matPipeBlue = track(makeStandard(0x38bdf8, 0.4, 0.14));
+    const matDoorSlate = track(makeStandard(0x334155, 0.56, 0.22));
+    const matHandle = track(makeStandard(0xf59e0b, 0.32, 0.7));
+
+    const bBody = new THREE.Mesh(
+      track(new THREE.BoxGeometry(bw, bh, bd)),
+      matWhiteWall,
+    );
+    bBody.position.set(bx, bh / 2 + 0.22, 0);
+    bBody.castShadow = true;
+    bBody.receiveShadow = true;
+    g.add(bBody);
+
+    // Blue architectural dado band & corner pilasters matching school Low-Poly aesthetic
+    const dado = new THREE.Mesh(
+      track(new THREE.BoxGeometry(bw + 0.08, 0.72, bd + 0.08)),
+      matWaterBlue,
+    );
+    dado.position.set(bx, 0.58, 0);
+    g.add(dado);
+    const upperBand = new THREE.Mesh(
+      track(new THREE.BoxGeometry(bw + 0.08, 0.2, bd + 0.08)),
+      matPipeBlue,
+    );
+    upperBand.position.set(bx, bh + 0.08, 0);
+    g.add(upperBand);
+
+    [-1, 1].forEach((sx) => {
+      [-1, 1].forEach((sz) => {
+        const pil = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.32, bh, 0.32)),
+          matWhiteWall,
+        );
+        pil.position.set(bx + sx * (bw / 2 - 0.08), bh / 2 + 0.22, sz * (bd / 2 - 0.08));
+        g.add(pil);
+      });
+    });
+
+    // Dark-grey hipped roof matching Building 1, Building 2 & Restroom + small sky-blue ridge vent cap
+    const bRoof = createHippedRoof(bw + 0.85, 1.38, bd + 0.85, 1.6, matRoofDarkMetal);
+    bRoof.position.set(bx, bh + 0.22, 0);
+    g.add(bRoof);
+    const ridgeCap = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.2, 0.24, 0.52)),
+      matWaterBlue,
+    );
+    ridgeCap.position.set(bx, bh + 1.56, 0);
+    g.add(ridgeCap);
+
+    // Double slate-blue utility doors facing South (+Z) toward the viewer & street with rain awning
+    const doorFrame = new THREE.Mesh(
+      track(new THREE.BoxGeometry(1.72, 2.02, 0.1)),
+      track(makeStandard(0x475569, 0.6, 0.2)),
+    );
+    doorFrame.position.set(bx, 1.23, bd / 2 + 0.02);
+    g.add(doorFrame);
+    [-0.4, 0.4].forEach((dx) => {
+      const leaf = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.74, 1.88, 0.08)),
+        matDoorSlate,
+      );
+      leaf.position.set(bx + dx, 1.21, bd / 2 + 0.06);
+      g.add(leaf);
+      const knob = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.055, 6, 6)),
+        matHandle,
+      );
+      knob.position.set(bx + dx * 0.25, 1.18, bd / 2 + 0.11);
+      g.add(knob);
+    });
+    const doorCanopy = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.3, 0.1, 0.65)),
+      matWaterBlue,
+    );
+    doorCanopy.position.set(bx, 2.34, bd / 2 + 0.28);
+    doorCanopy.rotation.x = 0.22;
+    doorCanopy.castShadow = true;
+    g.add(doorCanopy);
+
+    // Upper louver ventilation windows on North, South, and West walls
+    [-1.45, 1.45].forEach((ox) => {
+      [-1, 1].forEach((side) => {
+        const vent = new THREE.Mesh(
+          track(new THREE.BoxGeometry(1.05, 0.42, 0.08)),
+          matDoorSlate,
+        );
+        vent.position.set(bx + ox, 2.66, side * (bd / 2 + 0.02));
+        g.add(vent);
+        [-0.1, 0.0, 0.1].forEach((ly) => {
+          const slat = new THREE.Mesh(
+            track(new THREE.BoxGeometry(1.08, 0.035, 0.1)),
+            matWhiteWall,
+          );
+          slat.position.set(bx + ox, 2.66 + ly, side * (bd / 2 + 0.04));
+          g.add(slat);
+        });
+      });
+    });
+    [-1.0, 1.0].forEach((oz) => {
+      const wVent = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.08, 0.42, 1.15)),
+        matDoorSlate,
+      );
+      wVent.position.set(bx - bw / 2 - 0.02, 2.66, oz);
+      g.add(wVent);
+    });
+
+    // Side solid concrete tank plinth attached flush to the East wall with 2 blue water tanks + pipes entering wall
+    const plinthX = bx + bw / 2 + 1.08;
+    const plinth = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.05, 0.34, 3.85)),
+      track(makeStandard(0xcfd4dc, 0.85, 0.02)),
+    );
+    plinth.position.set(plinthX, 0.39, 0);
+    plinth.receiveShadow = true;
+    g.add(plinth);
+
+    [-0.95, 0.95].forEach((tz) => {
+      const tank = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.72, 0.72, 2.02, 16)),
+        matWaterBlue,
+      );
+      tank.position.set(plinthX, 0.56 + 1.01, tz);
+      tank.castShadow = true;
+      tank.receiveShadow = true;
+      g.add(tank);
+
+      [0.48, 1.02, 1.56].forEach((ry) => {
+        const rib = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.75, 0.75, 0.07, 16)),
+          matPipeBlue,
+        );
+        rib.position.set(plinthX, 0.56 + ry, tz);
+        g.add(rib);
+      });
+
+      const dome = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.72, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)),
+        matWaterBlue,
+      );
+      dome.scale.y = 0.32;
+      dome.position.set(plinthX, 0.56 + 2.02, tz);
+      g.add(dome);
+
+      const lid = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12)),
+        track(makeStandard(0x0369a1, 0.4, 0.2)),
+      );
+      lid.position.set(plinthX, 0.56 + 2.26, tz);
+      g.add(lid);
+
+      // Horizontal PVC pipe entering straight into the solid water building wall
+      const pPipe = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.075, 0.075, 0.65, 8)),
+        matPipeBlue,
+      );
+      pPipe.rotation.z = Math.PI / 2;
+      pPipe.position.set(plinthX - 0.85, 1.15, tz);
+      g.add(pPipe);
+    });
+
+    // Neat low bushes framing the South corners of the water building pad
+    [-3.45, 3.25].forEach((sx) => {
+      const bush = new THREE.Mesh(
+        track(new THREE.IcosahedronGeometry(0.55, 0)),
+        track(makeLowPoly(0x4ba646, 0.9, 0.0)),
+      );
+      bush.scale.set(1.05, 0.72, 0.85);
+      bush.position.set(sx, 0.48, padD / 2 - 0.55);
+      bush.castShadow = true;
+      g.add(bush);
+    });
+
+    // Subtle exterior night sconce above utility doors
+    const wLamp = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.11, 6, 6)),
+      matLampBulb,
+    );
+    wLamp.position.set(bx, 2.52, bd / 2 + 0.14);
+    g.add(wLamp);
+    addNightLight(-45.6, 4.2, 29.8, 0xffe4a8, 22, 14);
+
+    registerLocation('water-tower', g);
   }
 
   // --- 9. ENTRANCE GATE / ประตูทางเข้า (Upper Right on East Public Road aligned squarely with North Concrete Entrance Road — exact match to Photo 1!) ---
@@ -2005,14 +2466,99 @@ export function buildCampusScene(
       g.add(hedge);
     });
 
+    // --- STANDING GOLDEN BUDDHA STATUE / พระพุทธรูปปางยืนสีทอง (Left side of Entrance Gate — exact match to Photo 3!) ---
+    {
+      const shrine = new THREE.Group();
+      shrine.position.set(-8.6, 0, -1.35); // Left of gate arch inside East fence, facing East (+Z) onto public road!
+
+      const matShrineRed = track(makeStandard(0xa83232, 0.62, 0.08));
+      const matBuddhaGold = track(makeStandard(0xf2bd30, 0.3, 0.72));
+
+      // Tiered red-and-gold masonry pedestal base (ฐานรองพระพุทธรูป)
+      const base1 = new THREE.Mesh(track(new THREE.BoxGeometry(2.5, 0.55, 2.3)), matShrineRed);
+      base1.position.y = 0.28;
+      base1.castShadow = true;
+      base1.receiveShadow = true;
+      shrine.add(base1);
+
+      const rim1 = new THREE.Mesh(track(new THREE.BoxGeometry(2.68, 0.16, 2.48)), matBuddhaGold);
+      rim1.position.y = 0.62;
+      shrine.add(rim1);
+
+      const base2 = new THREE.Mesh(track(new THREE.BoxGeometry(1.85, 0.72, 1.7)), matShrineRed);
+      base2.position.y = 1.04;
+      base2.castShadow = true;
+      shrine.add(base2);
+
+      const rim2 = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 0.18, 1.85)), matBuddhaGold);
+      rim2.position.y = 1.48;
+      shrine.add(rim2);
+
+      // Decorative golden corner spire posts on lower pedestal rim
+      [[-1.08, -0.98], [1.08, -0.98], [-1.08, 0.98], [1.08, 0.98]].forEach(([ox, oz]) => {
+        const post = new THREE.Mesh(track(new THREE.ConeGeometry(0.14, 0.45, 6)), matBuddhaGold);
+        post.position.set(ox, 0.92, oz);
+        shrine.add(post);
+      });
+
+      // Lotus plinth directly under the Buddha's feet
+      const lotus = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.72, 0.28, 10)), matBuddhaGold);
+      lotus.position.y = 1.7;
+      shrine.add(lotus);
+
+      // Tall graceful Standing Golden Buddha statue (พระพุทธรูปปางยืนสีทอง)
+      const robe = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.44, 1.95, 10)), matBuddhaGold);
+      robe.position.y = 2.8;
+      robe.castShadow = true;
+      shrine.add(robe);
+
+      const chest = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.62, 0.38)), matBuddhaGold);
+      chest.position.y = 3.5;
+      chest.castShadow = true;
+      shrine.add(chest);
+
+      const head = new THREE.Mesh(track(new THREE.SphereGeometry(0.27, 10, 8)), matBuddhaGold);
+      head.position.y = 4.06;
+      head.castShadow = true;
+      shrine.add(head);
+
+      const ushnisha = new THREE.Mesh(track(new THREE.ConeGeometry(0.13, 0.42, 8)), matBuddhaGold);
+      ushnisha.position.y = 4.44;
+      shrine.add(ushnisha);
+
+      // Neat green hedge planter directly in front along sidewalk outside the iron fence (Photo 3!)
+      const frontHedge = new THREE.Mesh(
+        track(new THREE.BoxGeometry(4.2, 0.72, 1.05)),
+        track(makeLowPoly(0x3f9142, 0.9, 0.0)),
+      );
+      frontHedge.position.set(0.2, 0.36, 2.25);
+      frontHedge.castShadow = true;
+      shrine.add(frontHedge);
+
+      // Lush green shade trees framing the Buddha statue right beside it
+      [[-2.5, -0.5, 0.95], [0.4, -2.0, 0.85]].forEach(([tx, tz, ts]) => {
+        const tr = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.25, 1.9 * ts, 6)), track(makeLowPoly(0x6e472f, 0.92, 0.0)));
+        tr.position.set(tx, 0.95 * ts, tz);
+        tr.castShadow = true;
+        shrine.add(tr);
+        const cn = new THREE.Mesh(track(new THREE.IcosahedronGeometry(1.45 * ts, 1)), track(makeLowPoly(0x47a846, 0.88, 0.0)));
+        cn.position.set(tx, 2.65 * ts, tz);
+        cn.castShadow = true;
+        shrine.add(cn);
+      });
+
+      g.add(shrine);
+      addNightLight(26.6, 5.0, -20.8, 0xffe099, 26, 16);
+    }
+
     addNightLight(28.4, 5.4, -29.2, 0xffd584, 42, 24);
     registerLocation('gate-in', g);
   }
 
-  // --- 10. EXIT GATE / ประตูทางออก (Lower Right on East Road near Building 2!) ---
+  // --- 10. EXIT GATE / ประตูทางออก (Aligned squarely with South Concrete Road at z = 23.35!) ---
   {
     const g = new THREE.Group();
-    g.position.set(22.8, 0, 27.6);
+    g.position.set(eastRoadCenterX(23.35) - 4.8, 0, 23.35);
     g.rotation.y = Math.PI / 2 + eastRoadAngle;
 
     [-3.4, 3.4].forEach((px) => {
@@ -2052,7 +2598,7 @@ export function buildCampusScene(
     barrier.rotation.z = -0.18;
     g.add(barrier);
 
-    addNightLight(22.8, 4.8, 27.6, 0xffd584, 34, 20);
+    addNightLight(eastRoadCenterX(23.35) - 4.8, 4.8, 23.35, 0xffd584, 34, 20);
     registerLocation('gate-out', g);
   }
 
@@ -2071,16 +2617,10 @@ export function buildCampusScene(
     [28.5, -10, 7.6, 7.2, 4.0, 0],
     [29.2, 10, 8.0, 6.4, 3.6, 2],
     [28.0, 22, 6.8, 7.0, 4.2, 3],
-    // Far upper-left industrial/school neighboring block seen in photo
-    [-112, -32, 13.0, 9.0, 5.2, 3],
   ];
   neighborSpecs.forEach(([offsetX, z, w, d, h, cIdx]) => {
     const hg = new THREE.Group();
-    if (offsetX < -50) {
-      hg.position.set(-56, 0, z);
-    } else {
-      hg.position.set(eastRoadCenterX(z) + offsetX, 0, z);
-    }
+    hg.position.set(eastRoadCenterX(z) + offsetX, 0, z);
     hg.rotation.y = (Math.random() - 0.5) * 0.08 + eastRoadAngle;
     const hBody = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), matCreamWall);
     hBody.position.y = h / 2;
@@ -2106,8 +2646,9 @@ export function buildCampusScene(
 
   // --- INSTANCED LOW-POLY TREES (Campus & Surrounding Greenery!) ---
   const treeCoords: [number, number, number][] = []; // [x, z, scale]
-  // Row of lush shade trees lining outer edge of south perimeter wall behind Building 2!
+  // Row of lush shade trees lining outer edge of south perimeter wall behind Building 2 (leave gap right in front of restroom!)
   for (let x = -34; x <= 16; x += 5.0) {
+    if (Math.abs(x - 6) < 2.8) continue;
     treeCoords.push([x, 35.4 + (x + 10) * 0.04, 0.92 + (x % 3) * 0.06]);
   }
   // Framing outer East public sidewalk (keeps East Concrete Road completely clear!)
@@ -2372,12 +2913,15 @@ export function buildCampusScene(
       building1: 18,
       skybridge: 8.5,
       building2: 28,
+      restroom: 5.5,
+      'water-tower': 5.2,
       building3: 18,
       ruamjai: 5.5,
       'stands-north': 7.5,
       'stands-south': 7.5,
       dome: 20,
       football: 22,
+      'field-monument': 6.0,
       canteen: 14,
       discipline: 7.5,
       'yellow-buildings': 14,

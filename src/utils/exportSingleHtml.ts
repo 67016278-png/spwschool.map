@@ -246,6 +246,22 @@ export function downloadSingleFileHtml(): void {
       m.castShadow = true; m.receiveShadow = true;
       return m;
     };
+    const createHippedRoof = (w, h, d, inset, mat) => {
+      const hw = w / 2, hd = d / 2, rw = Math.max(0.25, hw - inset), rd = Math.max(0.15, hd - inset * 0.92);
+      const pos = new Float32Array([
+        -hw,0,hd, hw,0,hd, rw,h,rd, -hw,0,hd, rw,h,rd, -rw,h,rd,
+        hw,0,-hd, -hw,0,-hd, -rw,h,-rd, hw,0,-hd, -rw,h,-rd, rw,h,-rd,
+        -hw,0,-hd, -hw,0,hd, -rw,h,rd, -hw,0,-hd, -rw,h,rd, -rw,h,-rd,
+        hw,0,hd, hw,0,-hd, rw,h,-rd, hw,0,hd, rw,h,-rd, rw,h,rd,
+        -rw,h,rd, rw,h,rd, rw,h,-rd, -rw,h,rd, rw,h,-rd, -rw,h,-rd,
+      ]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true; m.receiveShadow = true;
+      return m;
+    };
 
     // Ground & roads
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), new THREE.MeshStandardMaterial({ color: 0x8ac46c, roughness: 0.95 }));
@@ -282,8 +298,8 @@ export function downloadSingleFileHtml(): void {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
       m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m);
     };
-    addPad(6.5, 6.5, -21.2, -28.0); addPad(6.5, 6.5, -21.2, 22.4); addPad(6.5, 6.5, 22.2, 22.2);
-    addPad(6.2, 7.6, 22.5, 25.4, eastRoadAngle); addPad(9.6, 6.2, 25.4, -29.2, eastRoadAngle);
+    addPad(6.5, 6.5, -21.2, -28.0); addPad(6.5, 6.5, -21.2, 22.4); addPad(6.2, 6.2, 21.8, 22.2);
+    addPad(8.6, 5.2, 24.4, 23.35, SOUTH_TILT); addPad(9.6, 6.2, 25.4, -29.2, eastRoadAngle);
     addPad(4.4, 28.5, -16.0, -11.6, 0, 0xd1cbc0, 0.06);
 
     // Open Concrete Parking Lot (between the 2 attached canteens & Building 3)
@@ -356,11 +372,11 @@ export function downloadSingleFileHtml(): void {
       scene.add(fg);
     };
     addFenceWall(83.0, -11.8, -44.2, SOUTH_TILT);
-    addFenceWall(75.0, -16.0, 33.8, SOUTH_TILT);
+    addFenceWall(75.0, -16.0, 34.0, SOUTH_TILT);
     addFenceWall(78.4, -53.4, -5.2, Math.PI / 2);
     addFenceWall(9.0, eastRoadX(-39.6) - 4.8, -39.6, Math.PI / 2 + eastRoadAngle);
-    addFenceWall(48.6, eastRoadX(1.0) - 4.8, 1.0, Math.PI / 2 + eastRoadAngle);
-    addFenceWall(4.2, eastRoadX(33.4) - 4.8, 33.4, Math.PI / 2 + eastRoadAngle);
+    addFenceWall(43.35, eastRoadX(-1.62) - 4.8, -1.62, Math.PI / 2 + eastRoadAngle);
+    addFenceWall(8.9, eastRoadX(31.25) - 4.8, 31.25, Math.PI / 2 + eastRoadAngle);
 
     // Football pitch texture
     const fc = document.createElement('canvas'); fc.width = 512; fc.height = 512;
@@ -378,6 +394,60 @@ export function downloadSingleFileHtml(): void {
     field.receiveShadow = true;
     scene.add(field);
     addNightLight(4.4, 10, -8.4, 65, 48);
+
+    // Ceremonial stepped concrete monument (แท่นคบเพลิงริมสนามฟุตบอล)
+    {
+      const mg = new THREE.Group();
+      mg.position.set(21.22, 0, -8.1); mg.rotation.y = -Math.PI / 2 + SOUTH_TILT * 0.4;
+      const footing = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.16, 1.02), concreteMat);
+      footing.position.y = 0.08; mg.add(footing);
+      const totalW = 7.6, totalH = 2.85, depth = 0.66;
+      const ms = new THREE.Shape();
+      ms.moveTo(-3.8, 0); ms.lineTo(3.8, 0); ms.lineTo(3.8, 1.05); ms.lineTo(2.6, 1.05);
+      ms.lineTo(2.6, 1.72); ms.lineTo(1.42, 1.72); ms.lineTo(1.42, 2.85); ms.lineTo(-1.42, 2.85);
+      ms.lineTo(-1.42, 1.72); ms.lineTo(-2.6, 1.72); ms.lineTo(-2.6, 1.05); ms.lineTo(-3.8, 1.05); ms.closePath();
+      const mGeo = new THREE.ExtrudeGeometry(ms, { depth, bevelEnabled: false });
+      mGeo.translate(0, 0, -depth / 2);
+      const mBody = new THREE.Mesh(mGeo, new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.85 }));
+      mBody.position.y = 0.16; mBody.castShadow = true; mBody.receiveShadow = true; mg.add(mBody);
+      const mc = document.createElement('canvas'); mc.width = 1024; mc.height = 384;
+      const mctx = mc.getContext('2d');
+      mctx.fillStyle = '#e8edf2'; mctx.fillRect(0, 0, 1024, 384);
+      const ox = 512, oy = 366;
+      mctx.fillStyle = '#be3144';
+      [[0.94,1.0],[0.80,0.88],[0.66,0.74],[0.26,0.34],[0.12,0.20],[0,0.06]].forEach(([a0, a1]) => {
+        mctx.beginPath(); mctx.moveTo(ox, oy);
+        mctx.lineTo(ox + Math.cos(Math.PI * a0) * 800, oy - Math.sin(Math.PI * a0) * 800);
+        mctx.lineTo(ox + Math.cos(Math.PI * a1) * 800, oy - Math.sin(Math.PI * a1) * 800);
+        mctx.closePath(); mctx.fill();
+      });
+      mctx.beginPath(); mctx.moveTo(ox - 178, 28); mctx.lineTo(ox + 178, 28); mctx.lineTo(ox + 178, 178);
+      mctx.quadraticCurveTo(ox + 132, 290, ox, oy); mctx.quadraticCurveTo(ox - 132, 290, ox - 178, 178); mctx.closePath();
+      mctx.fillStyle = '#e4db72'; mctx.fill(); mctx.lineWidth = 10; mctx.strokeStyle = '#be3144'; mctx.stroke();
+      mctx.lineWidth = 7; mctx.strokeStyle = '#5c584e';
+      for (let i = 0; i < 6; i++) {
+        mctx.beginPath(); mctx.arc(ox - 110 + i * 44, 188 + (i === 0 || i === 5 ? -10 : 8), 28, 0, Math.PI * 2); mctx.stroke();
+      }
+      mctx.strokeStyle = '#be3144'; mctx.lineWidth = 16; mctx.strokeRect(8, 8, 1008, 368);
+      const mTex = new THREE.CanvasTexture(mc); mTex.colorSpace = THREE.SRGBColorSpace;
+      const fGeo = new THREE.ShapeGeometry(ms);
+      const uv = fGeo.attributes.uv, pos = fGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + totalW / 2) / totalW, pos.getY(i) / totalH);
+      uv.needsUpdate = true;
+      const fMesh = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({ map: mTex, roughness: 0.72 }));
+      fMesh.position.set(0, 0.16, depth / 2 + 0.015); mg.add(fMesh);
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xbe3144, roughness: 0.72 });
+      [[-3.2, 1.05, 1.24],[3.2, 1.05, 1.24],[-2.01, 1.72, 1.22],[2.01, 1.72, 1.22],[0, 2.85, 2.98]].forEach(([cx, cy, cw]) => {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.09, depth + 0.12), capMat);
+        cap.position.set(cx, 0.16 + cy, 0); mg.add(cap);
+      });
+      const uMat = new THREE.MeshStandardMaterial({ color: 0x272a2e, roughness: 0.45, metalness: 0.55 });
+      const uBase = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.56), uMat); uBase.position.set(0, 3.12, 0); mg.add(uBase);
+      const uNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.28, 8), uMat); uNeck.position.set(0, 3.32, 0); mg.add(uNeck);
+      const uBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.24, 0.46, 8), uMat); uBowl.position.set(0, 3.66, 0); mg.add(uBowl);
+      const uRim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.48, 0.08, 8), uMat); uRim.position.set(0, 3.9, 0); mg.add(uRim);
+      scene.add(mg);
+    }
 
     // Helper building
     const addBoxBuilding = (x, z, w, d, h, rotY, wallMat, rMat, winRows = 2, bandMat = null) => {
@@ -403,8 +473,11 @@ export function downloadSingleFileHtml(): void {
       return g;
     };
 
-    // อาคาร 1 (North side of Concrete Entrance Road — White & Pastel Pink)
+    // อาคารเฉลิมพระเกียรติ ๖ รอบ พระชนมพรรษา (อาคาร 1)
     const b1 = addBoxBuilding(4.2, -35.8, 30.0, 7.4, 7.2, SOUTH_TILT, whiteMat, roofDark, 3, pinkTrim);
+    const b1SignTex = makeSignTex(1024, 96, '#e6a6ba', null, 'อาคารเฉลิมพระเกียรติ ๖ รอบ พระชนมพรรษา', null, '#1f2937');
+    const b1Sign = new THREE.Mesh(new THREE.PlaneGeometry(18.0, 1.05), new THREE.MeshStandardMaterial({ map: b1SignTex, roughness: 0.58 }));
+    b1Sign.position.set(0, 4.18, 4.42); b1.add(b1Sign);
     const salaBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 1.8), concreteMat);
     salaBase.position.set(8.2, 0.15, 4.55); b1.add(salaBase);
     const salaRoof = createGableRoof(3.2, 1.2, 2.4, roofTerra, true);
@@ -510,8 +583,16 @@ export function downloadSingleFileHtml(): void {
       addNightLight(-16.0, 4.2, -31.0, 28, 18);
     }
 
-    // อาคาร 3 (with Jay Chanathip "The Inspiration" mural on North end wall!)
-    const b3G = addBoxBuilding(-29.4, 1.5, 9.2, 34.4, 6.8, EAST_TILT, cream, roofRed, 3);
+    // อาคาร 3 (Light warm orange-yellow facade with Jay Chanathip "The Inspiration" mural on North end wall!)
+    const b3WallMat = new THREE.MeshStandardMaterial({ color: 0xf6e29c, roughness: 0.84 });
+    const b3RoofMat = new THREE.MeshStandardMaterial({ color: 0xd26a5b, roughness: 0.64 });
+    const b3OrangeMat = new THREE.MeshStandardMaterial({ color: 0xe39b5e, roughness: 0.72 });
+    const b3G = addBoxBuilding(-29.4, 1.5, 9.2, 34.4, 6.8, EAST_TILT, b3WallMat, b3RoofMat, 3);
+    for (let f = 0; f < 3; f++) {
+      const be = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 34.6), b3OrangeMat);
+      be.position.set(4.8, f * 2.15 + 1.85, 0); b3G.add(be);
+      const bw = be.clone(); bw.position.x = -4.8; b3G.add(bw);
+    }
     const mFrame = new THREE.Mesh(new THREE.BoxGeometry(8.8, 5.2, 0.24), new THREE.MeshStandardMaterial({ color: 0xd99b66, roughness: 0.82 }));
     mFrame.position.set(0, 4.15, -17.28); b3G.add(mFrame);
     const mc = document.createElement('canvas'); mc.width = 512; mc.height = 340;
@@ -610,9 +691,128 @@ export function downloadSingleFileHtml(): void {
     addBoxBuilding(-40.2, -9.0, 5.6, 10.6, 3.6, EAST_TILT, cream, roofYellow, 1); // เหลืองบน
     addBoxBuilding(-44.8, -1.8, 11.4, 4.8, 3.8, SOUTH_TILT, cream, roofYellow, 1); // เหลืองกลาง
     addBoxBuilding(-41.2, 12.8, 5.2, 10.4, 3.4, EAST_TILT, cream, roofYellow, 1); // เหลืองล่าง
-    addBoxBuilding(-8.5, 29.0, 55.2, 7.4, 7.4, SOUTH_TILT, cream, roofTerra, 3, roofTerra); // อาคาร 2 (คั่นด้วยถนนกับโดม)
+    addBoxBuilding(-8.5, 29.0, 55.2, 7.4, 7.4, SOUTH_TILT, whiteMat, roofDark, 3, pinkTrim); // อาคาร 2 (ขาว-ชมพู หลังคาสีเทาเข้มเหมือนอาคาร 1)
 
-    // Curved Red Multipurpose Dome (with Thai Flagpole INSIDE!)
+    // Small Standalone School Restroom (ห้องน้ำหลังอาคาร 2 ฝั่งตะวันออก)
+    {
+      const rg = new THREE.Group();
+      rg.position.set(7.08, 0, 34.09); rg.rotation.y = SOUTH_TILT;
+      const rw = 6.2, rd = 1.24, rh = 2.48;
+      const rSlab = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.45, 0.18, rd + 0.28), concreteMat);
+      rSlab.position.y = 0.09; rg.add(rSlab);
+      const rBody = new THREE.Mesh(new THREE.BoxGeometry(rw, rh, rd), whiteMat);
+      rBody.position.y = rh / 2 + 0.16; rBody.castShadow = true; rBody.receiveShadow = true; rg.add(rBody);
+      const rStripe = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.06, 0.22, rd + 0.06), pinkTrim);
+      rStripe.position.y = 1.08; rg.add(rStripe);
+      [-rw / 2 + 0.12, 0, rw / 2 - 0.12].forEach((px) => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.24, rh, rd + 0.1), whiteMat);
+        pil.position.set(px, rh / 2 + 0.16, 0); rg.add(pil);
+      });
+      const rRoof = createHippedRoof(rw + 0.65, 0.78, rd + 0.56, 1.8, roofDark);
+      rRoof.position.y = rh + 0.16; rg.add(rRoof);
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+      const ventMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+      [[-1.42, 0x3b82f6], [1.42, 0xec4899]].forEach(([dx, dc]) => {
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.62, 0.08), frameMat);
+        fr.position.set(dx, 0.99, rd / 2 + 0.03); rg.add(fr);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.48, 0.06), new THREE.MeshStandardMaterial({ color: dc, roughness: 0.62 }));
+        leaf.position.set(dx, 0.97, rd / 2 + 0.06); rg.add(leaf);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), goldMat);
+        knob.position.set(dx + 0.25, 0.93, rd / 2 + 0.1); rg.add(knob);
+      });
+      [-2.3, -0.58, 0.58, 2.3].forEach((vx) => {
+        const vt = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.06), ventMat);
+        vt.position.set(vx, 2.24, rd / 2 + 0.03); rg.add(vt);
+        [-0.07, 0, 0.07].forEach((ly) => {
+          const sl = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.08), whiteMat);
+          sl.position.set(vx, 2.24 + ly, rd / 2 + 0.045); rg.add(sl);
+        });
+      });
+      [-1, 1].forEach((side) => {
+        const sv = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.72), ventMat);
+        sv.position.set(side * (rw / 2 + 0.03), 2.22, 0); rg.add(sv);
+      });
+      const rLip = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.08, 0.36), roofDark);
+      rLip.position.set(0, 1.88, rd / 2 + 0.18); rLip.rotation.x = 0.22; rg.add(rLip);
+      const rLamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), lampMat);
+      rLamp.position.set(0, 2.1, rd / 2 + 0.13); rg.add(rLamp);
+      scene.add(rg);
+    }
+
+    // Enclosed Low-Poly Water Storage Building (อาคารเก็บน้ำมุมซ้ายล่างข้างอาคาร 2)
+    {
+      const wg = new THREE.Group();
+      wg.position.set(-44.6, 0, 26.8); wg.rotation.y = SOUTH_TILT;
+      const padW = 8.4, padD = 6.2, bw = 5.4, bd = 4.4, bh = 3.2, bx = -1.05;
+      const wBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38, metalness: 0.14 });
+      const pBlue = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, metalness: 0.14 });
+      const dSlate = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.56 });
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.22, padD), concreteMat);
+      pad.position.y = 0.11; pad.receiveShadow = true; wg.add(pad);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), whiteMat);
+      body.position.set(bx, bh / 2 + 0.22, 0); body.castShadow = true; body.receiveShadow = true; wg.add(body);
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.08, 0.72, bd + 0.08), wBlue);
+      dado.position.set(bx, 0.58, 0); wg.add(dado);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.08, 0.2, bd + 0.08), pBlue);
+      band.position.set(bx, bh + 0.08, 0); wg.add(band);
+      [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.32, bh, 0.32), whiteMat);
+        pil.position.set(bx + sx * (bw / 2 - 0.08), bh / 2 + 0.22, sz * (bd / 2 - 0.08)); wg.add(pil);
+      }));
+      const bRoof = createHippedRoof(bw + 0.85, 1.38, bd + 0.85, 1.6, roofDark);
+      bRoof.position.set(bx, bh + 0.22, 0); wg.add(bRoof);
+      const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 0.52), wBlue);
+      ridgeCap.position.set(bx, bh + 1.56, 0); wg.add(ridgeCap);
+      const dFrame = new THREE.Mesh(new THREE.BoxGeometry(1.72, 2.02, 0.1), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+      dFrame.position.set(bx, 1.23, bd / 2 + 0.02); wg.add(dFrame);
+      [-0.4, 0.4].forEach((dx) => {
+        const lf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.88, 0.08), dSlate);
+        lf.position.set(bx + dx, 1.21, bd / 2 + 0.06); wg.add(lf);
+        const kb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), goldMat);
+        kb.position.set(bx + dx * 0.25, 1.18, bd / 2 + 0.11); wg.add(kb);
+      });
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.1, 0.65), wBlue);
+      canopy.position.set(bx, 2.34, bd / 2 + 0.28); canopy.rotation.x = 0.22; wg.add(canopy);
+      [-1.45, 1.45].forEach((ox) => [-1, 1].forEach((side) => {
+        const vt = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 0.08), dSlate);
+        vt.position.set(bx + ox, 2.66, side * (bd / 2 + 0.02)); wg.add(vt);
+        [-0.1, 0, 0.1].forEach((ly) => {
+          const sl = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.035, 0.1), whiteMat);
+          sl.position.set(bx + ox, 2.66 + ly, side * (bd / 2 + 0.04)); wg.add(sl);
+        });
+      }));
+      [-1, 1].forEach((oz) => {
+        const wv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 1.15), dSlate);
+        wv.position.set(bx - bw / 2 - 0.02, 2.66, oz); wg.add(wv);
+      });
+      const plinthX = bx + bw / 2 + 1.08;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.34, 3.85), new THREE.MeshStandardMaterial({ color: 0xcfd4dc }));
+      plinth.position.set(plinthX, 0.39, 0); wg.add(plinth);
+      [-0.95, 0.95].forEach((tz) => {
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 2.02, 16), wBlue);
+        tank.position.set(plinthX, 0.56 + 1.01, tz); tank.castShadow = true; wg.add(tank);
+        [0.48, 1.02, 1.56].forEach((ry) => {
+          const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.07, 16), pBlue);
+          rib.position.set(plinthX, 0.56 + ry, tz); wg.add(rib);
+        });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.72, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wBlue);
+        dome.scale.y = 0.32; dome.position.set(plinthX, 0.56 + 2.02, tz); wg.add(dome);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x0369a1 }));
+        lid.position.set(plinthX, 0.56 + 2.26, tz); wg.add(lid);
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.65, 8), pBlue);
+        pipe.rotation.z = Math.PI / 2; pipe.position.set(plinthX - 0.85, 1.15, tz); wg.add(pipe);
+      });
+      [-3.45, 3.25].forEach((sx) => {
+        const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x4ba646, flatShading: true }));
+        bush.scale.set(1.05, 0.72, 0.85); bush.position.set(sx, 0.48, padD / 2 - 0.55); wg.add(bush);
+      });
+      const wLamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), lampMat);
+      wLamp.position.set(bx, 2.52, bd / 2 + 0.14); wg.add(wLamp);
+      addNightLight(-45.6, 4.2, 29.8, 22, 14);
+      scene.add(wg);
+    }
+
+    // Curved Red Multipurpose Dome (โดม พระธรรมวชิรานุวัตร — with signboard facing Football Field & Thai Flagpole INSIDE!)
     const domeGroup = new THREE.Group();
     domeGroup.position.set(-0.2, 0, 12.2); domeGroup.rotation.y = SOUTH_TILT;
     const dFloor = new THREE.Mesh(new THREE.BoxGeometry(36.8, 0.34, 13.6), new THREE.MeshStandardMaterial({ color: 0x2b7bbb }));
@@ -625,6 +825,30 @@ export function downloadSingleFileHtml(): void {
         col.position.set(cx, 2.3, cz); domeGroup.add(col);
       });
     });
+    // Mounted Dome Signboard "โดม พระธรรมวชิรานุวัตร" directly under front North beam facing Football Field
+    {
+      const dBacking = new THREE.Mesh(new THREE.BoxGeometry(13.84, 2.35, 0.22), new THREE.MeshStandardMaterial({ color: 0xe6d39c, roughness: 0.65 }));
+      dBacking.position.set(0, 3.5, -6.56); domeGroup.add(dBacking);
+      const dc = document.createElement('canvas'); dc.width = 1024; dc.height = 192;
+      const dctx = dc.getContext('2d');
+      dctx.fillStyle = '#f6edc0'; dctx.fillRect(0, 0, 1024, 192);
+      dctx.strokeStyle = '#d6bf77'; dctx.lineWidth = 10; dctx.strokeRect(5, 5, 1014, 182);
+      dctx.textAlign = 'center'; dctx.textBaseline = 'middle';
+      dctx.font = 'bold 74px "Prompt", sans-serif';
+      dctx.lineWidth = 5; dctx.strokeStyle = '#5c1414';
+      dctx.strokeText('โดม พระธรรมวชิรานุวัตร', 512, 84, 968);
+      dctx.fillStyle = '#c82333'; dctx.fillText('โดม พระธรรมวชิรานุวัตร', 512, 84, 968);
+      dctx.font = 'bold 34px "Prompt", sans-serif'; dctx.fillStyle = '#9e1c24';
+      dctx.fillText('(แย้ม กิตฺตินฺธโร)', 512, 152, 944);
+      const dTex = new THREE.CanvasTexture(dc); dTex.colorSpace = THREE.SRGBColorSpace;
+      const dPlane = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 2.15), new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.5 }));
+      dPlane.position.set(0, 3.5, -6.68); dPlane.rotation.y = Math.PI; domeGroup.add(dPlane);
+      const bracketMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 });
+      [-5.2, -1.8, 1.8, 5.2].forEach((bx) => {
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.18), bracketMat);
+        h.position.set(bx, 4.45, -6.42); domeGroup.add(h);
+      });
+    }
     // Thai Flagpole INSIDE the Dome
     const pBase = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.9, 0.5, 8), whiteMat);
     pBase.position.set(0, 0.59, -2.0); domeGroup.add(pBase);
@@ -718,14 +942,43 @@ export function downloadSingleFileHtml(): void {
         const h = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 2.4), new THREE.MeshStandardMaterial({ color: 0x3f9142, flatShading: true }));
         h.position.set(3.75, 0.32, hz); g.add(h);
       });
+      // Standing Golden Buddha Statue on tiered red-and-gold pedestal (Left side of Entrance Gate)
+      {
+        const shrine = new THREE.Group();
+        shrine.position.set(-8.6, 0, -1.35);
+        const sRed = new THREE.MeshStandardMaterial({ color: 0xa83232, roughness: 0.62 });
+        const bGold = new THREE.MeshStandardMaterial({ color: 0xf2bd30, roughness: 0.3, metalness: 0.72 });
+        const b1p = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 2.3), sRed); b1p.position.y = 0.28; shrine.add(b1p);
+        const r1 = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.16, 2.48), bGold); r1.position.y = 0.62; shrine.add(r1);
+        const b2p = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 1.7), sRed); b2p.position.y = 1.04; shrine.add(b2p);
+        const r2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.18, 1.85), bGold); r2.position.y = 1.48; shrine.add(r2);
+        [[-1.08, -0.98], [1.08, -0.98], [-1.08, 0.98], [1.08, 0.98]].forEach(([ox, oz]) => {
+          const post = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.45, 6), bGold); post.position.set(ox, 0.92, oz); shrine.add(post);
+        });
+        const lotus = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.28, 10), bGold); lotus.position.y = 1.7; shrine.add(lotus);
+        const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.95, 10), bGold); robe.position.y = 2.8; shrine.add(robe);
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 0.38), bGold); chest.position.y = 3.5; shrine.add(chest);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), bGold); head.position.y = 4.06; shrine.add(head);
+        const ush = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 8), bGold); ush.position.y = 4.44; shrine.add(ush);
+        const fHedge = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.72, 1.05), new THREE.MeshStandardMaterial({ color: 0x3f9142, flatShading: true }));
+        fHedge.position.set(0.2, 0.36, 2.25); shrine.add(fHedge);
+        [[-2.5, -0.5, 0.95], [0.4, -2.0, 0.85]].forEach(([tx, tz, ts]) => {
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.9 * ts, 6), new THREE.MeshStandardMaterial({ color: 0x6e472f }));
+          tr.position.set(tx, 0.95 * ts, tz); shrine.add(tr);
+          const cn = new THREE.Mesh(new THREE.IcosahedronGeometry(1.45 * ts, 1), new THREE.MeshStandardMaterial({ color: 0x47a846, flatShading: true }));
+          cn.position.set(tx, 2.65 * ts, tz); shrine.add(cn);
+        });
+        g.add(shrine);
+        addNightLight(26.6, 5.0, -20.8, 26, 16);
+      }
       scene.add(g);
       addNightLight(28.4, 5.4, -29.2, 42, 24);
     }
 
-    // Exit Gate (Lower Right near Building 2)
+    // Exit Gate (Aligned squarely with South Concrete Road at z = 23.35)
     {
       const g = new THREE.Group();
-      g.position.set(22.8, 0, 27.6); g.rotation.y = Math.PI / 2 + eastRoadAngle;
+      g.position.set(eastRoadX(23.35) - 4.8, 0, 23.35); g.rotation.y = Math.PI / 2 + eastRoadAngle;
       [-3.4, 3.4].forEach((px) => {
         const p = new THREE.Mesh(new THREE.BoxGeometry(1.05, 3.8, 1.05), whiteMat);
         p.position.set(px, 1.9, 0); g.add(p);
@@ -735,7 +988,7 @@ export function downloadSingleFileHtml(): void {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.35, 0.85), roofTerra);
       beam.position.y = 4.15; g.add(beam);
       scene.add(g);
-      addNightLight(22.8, 4.8, 27.6, 34, 20);
+      addNightLight(eastRoadX(23.35) - 4.8, 4.8, 23.35, 34, 20);
     }
 
     // Lush trees, Flame trees (ต้นหางนกยูง), bushes & flowerbed gardens!
@@ -752,7 +1005,10 @@ export function downloadSingleFileHtml(): void {
       c.position.set(x, 3.05 * s, z); c.scale.set(s, s * 0.88, s); c.castShadow = true; scene.add(c);
     };
     const treeList = [];
-    for (let x = -34; x <= 16; x += 5.0) treeList.push([x, 35.4 + (x + 10) * 0.04, 0.95]);
+    for (let x = -34; x <= 16; x += 5.0) {
+      if (Math.abs(x - 6) < 2.8) continue;
+      treeList.push([x, 35.4 + (x + 10) * 0.04, 0.95]);
+    }
     for (let z = -22; z <= 18; z += 6.5) treeList.push([eastRoadX(z) + 5.6, z, 0.96]);
     [
       [-18.2, 4.4, 0.92], [12.2, -24.2, 0.96], [4.8, -24.1, 1.0],
